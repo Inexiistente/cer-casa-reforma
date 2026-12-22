@@ -1,0 +1,128 @@
+# AGENTS.md — CeR Casa e Reforma (site estático)
+
+Guia para agentes/devs que forem mexer neste repositório. Leia antes de editar.
+
+## Visão geral
+
+Site estático da loja **CeR Casa e Reforma** (materiais de construção, Belo Horizonte)
+publicado em `https://cercasaereforma.com.br/` via GitHub Pages
+(`Inexiistente/cer-casa-reforma`, branch `main`, pasta raiz).
+
+- `index.html` + `styles.css` + `app.js` — interface (vanilla JS, sem build/bundler).
+- `produtos.json` / `produtos.js` / `produtos-meta.json` — catálogo publicado
+  (~3.004 SKUs `{c,n,u,p,s,g}`). **Gerados pelo bot do ERP** a cada 30 min; não
+  editar à mão (exceto reclassificação em lote via `tools/reclassificar_catalogo.py`).
+- `classificador.py` — regras regex ordenadas que definem o setor (`g`) de cada
+  produto a partir do nome (`n`). **Fonte de verdade do campo `g`.**
+- `sync_erp.py` — sync Playwright → CentauroCloud (roda no GitHub Actions).
+- `erp_server.py` + `start_server.bat` + `requirements.txt` — servidor local
+  opcional (FastAPI) que serve o site e expõe `/api/produtos` e `/api/erp/*`.
+- `.github/workflows/sync-erp.yml` — workflow agendado (`schedule` + `workflow_dispatch`).
+- `PUBLICAR.md` — instruções de publicação e produção.
+- `tools/` — `reclassificar_catalogo.py`, `stamp-assets.mjs`, `check.mjs`.
+- `tests/` — testes Python (stdlib `unittest`) e `test_busca.mjs` (Node, zero deps,
+  regressão da busca do catálogo).
+
+## Comandos úteis
+
+Requerem apenas Node 18+ (sem dependências npm):
+
+```powershell
+node tools\check.mjs              # checagens do site/catálogo (exit 0 = PASS; inclui a busca)
+node tests\test_busca.mjs         # só a regressão da busca do catálogo
+node tools\stamp-assets.mjs       # atualiza ?v=<hash> em index.html
+node tools\stamp-assets.mjs --check
+node --check app.js               # sintaxe JS
+```
+
+Python (use um Python 3.11+ com `fastapi`, `uvicorn`, `playwright` para o servidor;
+nos testes basta a stdlib). Nesta máquina o `python` não está no PATH; o venv
+funcional fica em `..\centauro-sync-master\.venv\Scripts\python.exe`:
+
+```powershell
+$py = "..\centauro-sync-master\.venv\Scripts\python.exe"
+& $py -X utf8 -m unittest discover -s tests -t . -v     # testes Python
+& $py -X utf8 tools\reclassificar_catalogo.py            # dry-run do classificador
+& $py -X utf8 tools\reclassificar_catalogo.py --apply    # regrava produtos.json/.js
+cmd /c "start_server.bat --check"                       # mostra o Python escolhido
+cmd /c "start_server.bat"                               # sobe servidor local
+```
+
+## Convenções e armadilhas
+
+### Classificação (`classificador.py`)
+
+- A ordem de `_RULES` importa: regras específicas vêm antes das genéricas
+  (ex.: EPI antes de "luva" hidráulica; Casa antes de Ferramentas).
+- Os padrões **começam** com `\b` (wrapper), mas **não terminam** com `\b`. O `\b`
+  final rejeitava alternativas terminadas em caractere não-alfanumérico (`c/`)
+  ou que são prefixo de palavra maior (`esg` em "ESGOTO", `reducao 1` em
+  "REDUÇÃO 100"). Não recoloque `\b` no fim do wrapper.
+- Cuidado com alternativas "soltas" que roubam itens de outro setor:
+  qualifique termos curtos (`te\s+`, `reg\.?\s+`, `escova\s+sanitaria`,
+  `varao\s+multiuso`, `cunha\s+c/`, `tela\s+...`, `capa\s+de\s+chuva`).
+- `Diversos` é o fallback e também tem regra explícita (regra 2) para itens
+  intencionalmente diversos (pilhas, lonas, arame, caixa de correio, etc.).
+- Fluxo seguro para mexer nas regras:
+  1. edite `classificador.py`;
+  2. `python tools\reclassificar_catalogo.py` (dry-run) e revise a matriz de
+     transições + amostras;
+  3. `python tools\reclassificar_catalogo.py --apply` (só o campo `g` muda);
+  4. rode de novo o dry-run (deve dar 0 mudanças) e os testes Python;
+  5. atualize `tests/test_classificador.py` com casos novos/armadilhas.
+- O teste `tests/test_classificacao_catalogo.py` garante o invariante
+  `g gravado == classificar_produto(n)` para todos os itens.
+
+### Catálogo e cache
+
+- `produtos.js` é exatamente `window.CER_PRODUCTS=<json>;\n` com o mesmo JSON de
+  `produtos.json` (sem espaços, UTF-8). O check valida a igualdade.
+- **Não** versione `produtos.js`/`produtos.json` com `?v=`: o bot do ERP regrava
+  esses arquivos a cada 30 min sem passar pelo stamp.
+- Depois de editar `styles.css`, `app.js` ou `assets/balcao.jpg`, rode
+  `node tools/stamp-assets.mjs` (ou `npm run stamp`) para atualizar
+  `styles.css?v=`, `app.js?v=` e `assets/balcao.jpg?v=` em `index.html`.
+  `node tools/check.mjs` falha se os tokens estiverem defasados.
+- `index.html` usa UTF-8 sem BOM. Evite regravá-lo com ferramentas que mudem
+  encoding/line endings; o `stamp-assets.mjs` troca apenas os tokens.
+- **Busca do catálogo (`app.js`):** `productMatchesQuery()` compara o texto
+  somente com o nome do produto (`p.n`); o setor (`p.g`) fica de fora de
+  propósito (buscar "cimento" não pode trazer todos os itens da categoria
+  "Cimento, Blocos e Telhas"). O código (`p.c`) só é comparado quando o termo
+  vem com `#` (`#2795`). A mesma função é usada pelo grid, pelo preview do hero
+  e pela paleta de comandos; o teste `tests/test_busca.mjs` protege isso.
+
+### Servidor local (`erp_server.py` / `start_server.bat`)
+
+- Sem caminhos fixos: `CENTAURO_SYNC_DIR` é resolvido por
+  `CENTAURO_SYNC_DIR` (env) → `../centauro-sync` → `../centauro-sync-master` →
+  `./centauro-sync` (validando `app/erp/centauro.py` + `app/storage.py`).
+- `start_server.bat` procura o Python em `%CENTAURO_SYNC_DIR%\.venv`,
+  `..\centauro-sync\.venv`, `..\centauro-sync-master\.venv`, `..\.venv`, depois
+  `py -3` / `python`, sempre validando `fastapi`, `uvicorn`, `playwright`.
+  Use `start_server.bat --check` para diagnosticar. O `.bat` deve permanecer
+  **somente ASCII** (o `check.mjs` reprova bytes > 0x7F).
+- Para criar um ambiente próprio: `python -m venv .venv` e
+  `.venv\Scripts\python -m pip install -r requirements.txt`
+  (`playwright install chromium` só é necessário para sync ao vivo).
+- **Nunca** dispare sync ao vivo (`/api/produtos?sync=1`, `POST /api/produtos/sync`,
+  ou `python sync_erp.py`) sem credenciais/OK explícito: abre navegador e faz login
+  no ERP real.
+
+### Produção / ERP
+
+- O sync de produção roda no GitHub Actions com os secrets `ERP_URL`,
+  `ERP_EMPRESA`, `ERP_USER`, `ERP_PASS` e commita `produtos.json`, `produtos.js`
+  e `produtos-meta.json` (autor `CeR ERP Bot`). Não altere o workflow nem faça
+  push para `main` sem pedido explícito do responsável.
+- Alterações locais neste diretório não vão para produção sozinhas: o deploy é
+  feito por commit/push em `Inexiistente/cer-casa-reforma` (Pages).
+
+### Estilo / escopo
+
+- Evite refactor amplo em `app.js`/`styles.css` sem pedido; mudanças devem ser
+  pequenas e reversíveis.
+- Console do Windows (PowerShell) pode exibir acentos corrompidos ao ler arquivos
+  UTF-8; os arquivos em si permanecem UTF-8. Para salvar saídas use
+  `Out-File -Encoding utf8` / `Set-Content -Encoding utf8`.
+- Não use `>` no PowerShell para gerar arquivos de texto (gera UTF-16/BOM).

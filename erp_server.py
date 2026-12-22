@@ -23,12 +23,38 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 SITE_DIR = Path(__file__).resolve().parent
-CENTAURO_SYNC_DIR = Path(
-    os.environ.get(
-        "CENTAURO_SYNC_DIR",
-        r"c:\Users\Usuario\Desktop\Automacoes Pessoais\Projetos Open Router\centauro-sync",
+
+
+def _resolver_centauro_sync_dir() -> Path:
+    """Localiza o projeto centauro-sync (modulos do ERP) sem caminhos fixos.
+
+    Ordem: variavel de ambiente CENTAURO_SYNC_DIR; pasta irma `centauro-sync`;
+    pasta irma `centauro-sync-master`; pasta local `centauro-sync`.
+    """
+    env = os.environ.get("CENTAURO_SYNC_DIR", "").strip()
+    if env:
+        candidatos = [Path(env)]
+    else:
+        parent = SITE_DIR.parent
+        candidatos = [
+            parent / "centauro-sync",
+            parent / "centauro-sync-master",
+            SITE_DIR / "centauro-sync",
+        ]
+    for candidato in candidatos:
+        if (candidato / "app" / "erp" / "centauro.py").is_file() and (
+            candidato / "app" / "storage.py"
+        ).is_file():
+            return candidato.resolve()
+    testados = "\n".join(f"  - {c}" for c in candidatos)
+    raise SystemExit(
+        "Nao encontrei o projeto centauro-sync (modulos app.erp.centauro / app.storage).\n"
+        f"Caminhos testados:\n{testados}\n"
+        "Defina a variavel de ambiente CENTAURO_SYNC_DIR apontando para a pasta que contem `app/`."
     )
-)
+
+
+CENTAURO_SYNC_DIR = _resolver_centauro_sync_dir()
 
 if str(CENTAURO_SYNC_DIR) not in sys.path:
     sys.path.insert(0, str(CENTAURO_SYNC_DIR))
@@ -92,8 +118,8 @@ def _carregar_produtos_disco() -> list[dict]:
 
 def _salvar_produtos_disco(produtos: list[dict]) -> None:
     payload_json = json.dumps(produtos, ensure_ascii=False, separators=(",", ":"))
-    PRODUTOS_JSON.write_text(payload_json, encoding="utf-8")
-    PRODUTOS_JS.write_text(f"window.CER_PRODUCTS={payload_json};\n", encoding="utf-8")
+    PRODUTOS_JSON.write_text(payload_json, encoding="utf-8", newline="\n")
+    PRODUTOS_JS.write_text(f"window.CER_PRODUCTS={payload_json};\n", encoding="utf-8", newline="\n")
 
 
 async def buscar_produtos_erp() -> list[dict]:

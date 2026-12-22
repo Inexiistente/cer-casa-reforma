@@ -405,24 +405,36 @@ const SEARCH_ALIASES = {
   roscavel: ["roscavel", "rosc."],
 };
 
-function matchesTokens(hay, normalizedQuery) {
+// Busca por texto: compara SOMENTE com o nome do produto (p.n). O setor (p.g)
+// fica de fora de proposito — digitar "cimento" deve trazer apenas itens com
+// "cimento" no nome, e nao todos os itens da categoria "Cimento, Blocos e
+// Telhas". O codigo (p.c) so e comparado quando o termo vem com "#" ("#2795").
+function productMatchesQuery(p, normalizedQuery) {
+  const nameHay = norm(p.n);
+  const codeHay = norm(p.c || "");
   return normalizedQuery.split(/\s+/).filter(Boolean).every((w) => {
-    const alts = SEARCH_ALIASES[w];
-    return alts ? alts.some((a) => hay.includes(a)) : hay.includes(w);
+    if (w.startsWith("#")) {
+      const code = w.replace(/^#+/, "");
+      return !code || codeHay.includes(code);
+    }
+    const alts = Object.prototype.hasOwnProperty.call(SEARCH_ALIASES, w) ? SEARCH_ALIASES[w] : null;
+    return alts ? alts.some((a) => nameHay.includes(a)) : nameHay.includes(w);
   });
 }
 
 function highlightText(str, rawQuery) {
   const safe = escapeHtml(str);
   if (!rawQuery) return safe;
-  const rawTerms = rawQuery.trim().split(/\s+/).filter((w) => w.length >= 2);
+  const rawTerms = rawQuery.trim().split(/\s+/).map((w) => w.replace(/^#+/, "")).filter((w) => w.length >= 2);
   if (!rawTerms.length) return safe;
 
   const expanded = new Set();
   for (const t of rawTerms) {
     expanded.add(t);
-    const alts = SEARCH_ALIASES[norm(t)];
-    if (alts) alts.forEach((a) => expanded.add(a.trim()));
+    const key = norm(t);
+    if (Object.prototype.hasOwnProperty.call(SEARCH_ALIASES, key)) {
+      SEARCH_ALIASES[key].forEach((a) => expanded.add(a.trim()));
+    }
   }
   const esc = [...expanded]
     .filter((w) => w.length >= 2)
@@ -817,7 +829,7 @@ function updateCalc() {
         <strong class="calc-card__val">${sacosArg} ${sacosArg === 1 ? "saco" : "sacos"}</strong>
         <span class="calc-card__sub">${argProd ? escapeHtml(parseProductDisplay(argProd).title) : `Argamassa ${argLabel}`}</span>
         <span class="calc-card__match">${argProd ? `${brl.format(argProd.p)}/saco` : "Estoque local"}</span>
-        <button class="calc-card__filter" type="button" data-search="argamassa ${extra}">VER ARGAMASSAS →</button>
+        <button class="calc-card__filter" type="button" data-search="argamassa ac ${extra.replace(/^ac/, "")}">VER ARGAMASSAS →</button>
       </div>`;
   } else {
     const demaos = Number(extra) || 2;
@@ -904,10 +916,7 @@ function matchesFilter(p) {
   if (state.cat !== "Todos" && p.g !== state.cat) return false;
   if (state.avail === "in" && !p.s) return false;
   if (state.avail === "out" && p.s) return false;
-  if (state.q) {
-    const hay = norm(`${p.n} ${p.c} ${p.g}`);
-    if (!matchesTokens(hay, state.q)) return false;
-  }
+  if (state.q && !productMatchesQuery(p, state.q)) return false;
   return true;
 }
 
@@ -1602,7 +1611,7 @@ function renderHeroPreview(raw) {
   }
 
   const nq = norm(q);
-  const matches = PRODUCTS.filter((p) => matchesTokens(norm(`${p.n} ${p.c} ${p.g}`), nq)).slice(0, 5);
+  const matches = PRODUCTS.filter((p) => productMatchesQuery(p, nq)).slice(0, 5);
   if (!matches.length) {
     closeHeroPreview();
     return;
@@ -1657,7 +1666,7 @@ function renderCmdList(rawQuery) {
   const q = rawQuery.trim();
   const nq = norm(q);
   const list = nq
-    ? PRODUCTS.filter((p) => matchesTokens(norm(`${p.n} ${p.c} ${p.g}`), nq)).slice(0, 12)
+    ? PRODUCTS.filter((p) => productMatchesQuery(p, nq)).slice(0, 12)
     : PRODUCTS.filter((p) => p.s).slice(0, 8);
 
   cmdIndex = 0;
@@ -1915,7 +1924,7 @@ function wireInteractions() {
     const row = e.target.closest(".pop-row");
     if (row) {
       const p = PRODUCT_BY_CODE.get(row.dataset.code);
-      if (p) applySearch(p.c, true);
+      if (p) applySearch(`#${p.c}`, true);
     }
   });
 

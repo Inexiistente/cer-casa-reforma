@@ -63,3 +63,59 @@ Pronto! O workflow **Sincronizar Catálogo ERP (CentauroCloud)** está configura
      - `185.199.110.153`
      - `185.199.111.153`
    - **1 registro `CNAME`** para `www` apontando para `SEU_USUARIO.github.io`.
+
+---
+
+## Servidor local (opcional) — `start_server.bat` / `erp_server.py`
+
+O site funciona sozinho (estático). Para rodar localmente com o catálogo e as APIs
+do ERP (`/api/produtos`, `/api/erp/status`, `/api/erp/sync`), use:
+
+```powershell
+cmd /c "start_server.bat --check"   # mostra qual Python será usado (não sobe o servidor)
+cmd /c "start_server.bat"           # sobe em http://localhost:8000 (ou defina PORT)
+```
+
+- **Sem caminhos fixos:** o servidor procura o projeto irmão do ERP nesta ordem:
+  variável de ambiente `CENTAURO_SYNC_DIR` → `..\centauro-sync` →
+  `..\centauro-sync-master` → `.\centauro-sync` (precisa conter `app/erp/centauro.py`
+  e `app/storage.py`). Se não achar, mostra os caminhos testados e como corrigir.
+- **Python:** o `.bat` usa o `.venv` do projeto irmão encontrado
+  (`..\centauro-sync-master\.venv\Scripts\python.exe` por padrão nesta máquina) e
+  valida `fastapi`, `uvicorn` e `playwright`. Sem venv irmão, tenta `py -3`/`python`.
+  Para um ambiente próprio: `python -m venv .venv` e
+  `.venv\Scripts\python -m pip install -r requirements.txt`
+  (o `playwright install chromium` só é necessário para sincronização ao vivo).
+- O `sync_erp.py`/servidor ao vivo **não** deve ser disparado sem as credenciais
+  `ERP_URL`, `ERP_EMPRESA`, `ERP_USER`, `ERP_PASS` (ele abre o navegador e faz login
+  no CentauroCloud).
+
+## Verificação local (antes de publicar)
+
+```powershell
+node tools\check.mjs                 # checagens do site/catálogo (zero dependências)
+node tools\stamp-assets.mjs          # atualiza ?v=<hash> de styles.css, app.js e assets/balcao.jpg
+node tools\stamp-assets.mjs --check  # falha se algum token estiver defasado
+$py = "..\centauro-sync-master\.venv\Scripts\python.exe"
+& $py -X utf8 -m unittest discover -s tests -t . -v
+& $py -X utf8 tools\reclassificar_catalogo.py        # deve reportar 0 mudanças
+```
+
+- Sempre que editar `styles.css`, `app.js` ou `assets/balcao.jpg`, rode
+  `node tools\stamp-assets.mjs` para trocar os tokens `?v=` em `index.html`.
+  `produtos.js`/`produtos.json` **não** recebem token (o bot do ERP os regrava a
+  cada 30 min).
+- `classificador.py` é a fonte de verdade do setor (`g`): após alterar regras, rode
+  `tools\reclassificar_catalogo.py --apply` e confirme que o dry-run seguinte dá
+  0 mudanças; os testes Python garantem `g gravado == classificar_produto(n)`.
+
+## Estado da produção (verificado em 22/12/2026)
+
+- Repositório `Inexiistente/cer-casa-reforma` (público) com secrets `ERP_URL`,
+  `ERP_EMPRESA`, `ERP_USER`, `ERP_PASS` configurados.
+- Workflow **Sincronizar Catálogo ERP (CentauroCloud)** executando com sucesso
+  (agendado + manual), commitando o catálogo atualizado como `CeR ERP Bot`.
+- GitHub Pages `built` em `https://cercasaereforma.com.br/` com HTTPS forçado.
+- Nada mais é necessário para o sync de produção; este repositório local contém as
+  correções de classificação ("Diversos"), cache-busting automático, testes e
+  documentação para serem publicadas quando o responsável autorizar o push.

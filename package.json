@@ -1,0 +1,13 @@
+{
+  "name": "cer-casa-reforma",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Site estatico da CeR Casa e Reforma (cercasaereforma.com.br) — sem dependencias npm",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "stamp": "node tools/stamp-assets.mjs",
+    "test": "node tools/check.mjs",
+    "test:py": "python -m unittest discover -s tests -t . -v",
+    "reclassify": "python tools/reclassificar_catalogo.py"
+  }
+}

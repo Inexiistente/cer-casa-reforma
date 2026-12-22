@@ -1,0 +1,9 @@
+# Dependencias do servidor local (erp_server.py) e do sync com o ERP.
+# O start_server.bat reutiliza o venv de ../centauro-sync-master por padrao;
+# crie um ambiente proprio apenas se necessario:
+#   python -m venv .venv
+#   .venv\Scripts\python -m pip install -r requirements.txt
+#   .venv\Scripts\playwright install chromium   (somente para sync ao vivo)
+fastapi>=0.115
+uvicorn[standard]>=0.30
+playwright>=1.44
