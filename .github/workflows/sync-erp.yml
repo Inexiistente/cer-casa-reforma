@@ -25,6 +25,15 @@ jobs:
       - name: Baixar repositório
         uses: actions/checkout@v4
 
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validar site e catálogo
+        # Roda antes do sync: se o check falhar, nada é consultado nem publicado.
+        run: node tools/check.mjs
+
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
