@@ -323,7 +323,7 @@ check("modal sem foto / f inválido: tile do setor, sem imagem", () => {
   return "";
 });
 
-check("modal de oferta: faixa, 'de', preço em vermelho, Pix e parcelas", () => {
+check("modal de oferta: faixa, preço cheio em vermelho, Pix do ERP e parcelas", () => {
   const html = modalHtml(OFERTA);
   const title = titleOf(OFERTA);
   assert(!/promo[çc][aã]o/i.test(title), "titulo sem PROMOÇÃO");
@@ -331,11 +331,12 @@ check("modal de oferta: faixa, 'de', preço em vermelho, Pix e parcelas", () => 
   assert(html.includes("product-modal__offer"), "bloco de oferta");
   assert(html.includes("sku-offer--inline"), "faixa inline");
   assert(html.includes("OFERTA") && html.includes("−11%"), "OFERTA −11%");
-  assert(html.includes("sku-de") && html.includes("37,90"), "preco anterior riscado");
+  assert(!html.includes("sku-de"), "sem 'de' riscado (d virou preco principal)");
   assert(html.includes("product-modal__price is-promo"), "preco de oferta em destaque");
-  assert(html.includes("33,90"), "preco atual");
-  assert(html.includes("30,50") && html.includes("à vista no Pix"), "Pix R$ 30,50");
-  assert(html.includes("até 6x de") && html.includes("5,65") && html.includes("sem juros"), "parcelas até 6x");
+  assert(html.includes("37,90"), "preco cheio R$ 37,90");
+  assert(html.includes("product-modal__pix") && html.includes("33,90") && html.includes("à vista no Pix"), "Pix R$ 33,90 (p do ERP)");
+  assert(!html.includes("sku-pix__badge") && !html.includes("10% de desconto no Pix"), "Pix de promocao sem selo -10%");
+  assert(html.includes("até 7x de") && html.includes("5,41") && html.includes("sem juros"), "parcelas até 7x de R$ 5,41");
   return title;
 });
 

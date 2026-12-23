@@ -8,11 +8,11 @@
 ## UI — card
 - [x] `#grid` renderiza cards (`.sku-card`) em grade (`#grid.sku-grid`); `data-code` presente; cliques em `[data-open-product]` abrem modal; `[data-code][data-delta]` alteram a lista — validado no Playwright (1440/390) e `tests/test_cards_ui.mjs`.
 - [x] Card normal: foto (ou tile), nome (sem "Promoção"), código, setor, "Pronta entrega"/"Sob consulta", preço `R$ X` + unidade ("cada" para UN), Pix = 10% off arredondado para o múltiplo de R$ 0,10 mais próximo (meio sobe) exibido como `R$ Y à vista no Pix −10%` **somente quando Y < preço cheio** (itens de R$ 0,20–0,50 ficam sem linha Pix), parcelas `até Nx de R$ Y sem juros` (N = min(10, floor(p/5)), só N ≥ 2), botão "Adicionar à minha lista" — validado em 0647 (7,30), 0650 (1,40), 0019 (sem Pix), 2916 (125,70), 3122 (25,50), 1599 (157,70), 0327 (13,60), 3407 (168,30) e helpers.
-- [x] Card em oferta (`0649`): faixa vermelha "OFERTA" + "−11%", "de R$ 37,90" riscado, preço em vermelho, Pix R$ 30,50, até 6x de R$ 5,65 sem juros; sem "Promoção" no título; demais itens sem faixa — validado no Playwright (light/dark, 1440/390) e nos testes.
+- [x] Card em oferta (`0649`, regra I6): faixa vermelha "OFERTA" + "−11%", sem "de" riscado, preço cheio R$ 37,90 em vermelho, linha Pix R$ 33,90 à vista no Pix (sem selo `−10%`), até 7x de R$ 5,41 sem juros; sem "Promoção" no título; demais itens sem faixa — validado no Playwright (light/dark, 1440/390) e nos testes.
 - [x] Item sem estoque: sem faixa indevida, rótulo "Sob consulta" e link "Consultar no WhatsApp" junto ao CTA (`#2504` em 1440, 390 e 360; stepper + consulta sem sobreposição).
 - [x] Item na lista: card `.in-slip` com stepper `− qty +` funcional; `patchSkuRow` atualiza card existente — validado em 390 (adicionar → qty 2 → reload/persistência → remover → dock) e no modal +1.
 - [x] Sem foto / foto quebrada: tile do setor permanece visível; `error` em imagem do card trata `.is-broken`/`hidden` — validado com rota abortada em 390 (`cards-390-broken.png`).
-- [x] Modal: exibe oferta/"de"/Pix/parcelas e unidade ("cada") quando aplicável, mantém +1/+5, WhatsApp, fechar e specs — validado em 1440 e 390 (abertura, Escape, retorno de foco).
+- [x] Modal: exibe oferta/Pix/parcelas e unidade ("cada") quando aplicável, mantém +1/+5, WhatsApp, fechar e specs — validado em 1440 e 390 (abertura, Escape, retorno de foco).
 - [x] Lista vazia e textos auxiliares não mencionam mais "+1/+5" como únicos meios ("Adicione materiais pelos cards ou usando os kits prontos.").
 
 ## Layout / acessibilidade
@@ -38,3 +38,13 @@
 - [x] Card e modal omitem `.sku-pix`/`.product-modal__pix` quando não há desconto real (ex.: 0019 R$ 0,40 → sem Pix); 55 itens do catálogo ficam sem linha Pix, 0 ficam acima do preço.
 - [x] Testes atualizados: `test_cards_ui.mjs` 14/14 (novo check `pixInfo`, casos 30,5/7,3/11,3/23,9/1,4/0,4/0,5/2039,9), `test_fotos_ui.mjs` 13/13 (0019 sem Pix; 0647 → 7,30); Playwright local 137/137 PASS; `check.mjs` 14/14; `unittest` 47 OK.
 - [x] Deploy `afcd347` (sobre `9e64c24` do bot): Pages run `51414020299` `success`; `prod_check.py` OK; `prod_validate.py` 24/24 PASS (0649 Pix R$ 30,50, 0647 R$ 7,30, 0019 sem Pix, modal 1440/390).
+
+## I6 — Pix de promoção usa o preço do ERP; cheio = `d` (23/12/2026, correção do usuário)
+- [x] Regra confirmada pelo usuário: no `0649` (em promoção) o `p` do ERP (R$ 33,90) já é o valor à vista no Pix e o `d` (R$ 37,90) é o preço cheio; opção escolhida: "Cheio R$ 37,90 + Pix R$ 33,90".
+- [x] `fullPrice(p)` = `promo.de || p.p` (cheio = `d` válido em promoção, senão `p`); `pixPrice(p)` = `p.p` em promoção e 10% off arredondado (I5) nos itens normais; `pixInfo(p)` = `{value}` se `value < fullPrice(p)` senão `null`; `installmentsInfo(p)` calcula sobre `fullPrice(p)` (0649 → até 7x de R$ 5,41; promoção sem `d` válido → sem linha Pix e parcelas sobre `p`).
+- [x] Card e modal: `.sku-price`/`.product-modal__price` usam `fullPrice(p)`; `.sku-de` não é mais renderizado; selo `−10%` só em item normal; em promoção `.sku-pix`/`.product-modal__pix` = "R$ 33,90 à vista no Pix" sem selo; faixa `OFERTA −11%` mantida; itens normais inalterados (0647 R$ 8,10 → Pix R$ 7,30 com selo `−10%`).
+- [x] Testes: `test_cards_ui.mjs` 15/15 (novo check `fullPrice`; `pixPrice`/`pixInfo` promo; card 0649 cheio 37,90/Pix 33,90 sem badge/7x 5,41/sem `sku-de`; `PROMO_SEM_D` sem Pix; modal promo); `test_fotos_ui.mjs` 13/13 (modal OFERTA sem `sku-de`, cheio 37,90, Pix 33,90 sem badge, 7x 5,41; 0647 Pix 7,30 com badge).
+- [x] Exaustivo (`pix_exhaustive.mjs`, `app.js` real em vm): 1.000.000 de centavos 0 erros; 3.004 itens → normais sem Pix=55, com Pix=2.948; promoção=1 (`0649`: cheio 37,9, Pix 33,9, 7x 5,41, sem badge); `Pix >= cheio`=0, divergências=0.
+- [x] `cards_validate.py` **138/138 PASS** local (0649 sem `de`, cheio R$ 37,90, Pix R$ 33,90 sem `-10%`, 7x R$ 5,41, modal 390/1440, contraste light/dark condicional para `.sku-de`); `check.mjs` 14/14 (projeto e `cards-site`); `stamp --check` OK (`app.js?v=0500cb09`, `styles.css?v=84990049`); `unittest` 47 OK.
+- [ ] Deploy (pendente): copiar `app.js`, `index.html`, testes, docs para `deploy-cer`, validar no clone, push, Pages, `prod_check.py`/`prod_validate.py` (atualizar token para `app.js?v=0500cb09`).
+- [ ] Fora do escopo (perguntar ao usuário): "Minha lista" (total/linhas), `bench-item__price`, `spec-mini-row`, `pop-row__price` e `cmd-item__price` continuam usando `p` (R$ 33,90 no 0649).

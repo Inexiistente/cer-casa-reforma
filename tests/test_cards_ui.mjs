@@ -4,10 +4,12 @@
  *
  * Carrega app.js num sandbox Node (vm) e confere:
  *  - regra de oferta: "PROMOÇÃO" no nome + campo `d` (preço regular anterior),
- *    percentual arredondado, faixa só em oferta, "de" riscado;
- *  - Pix com 10% de desconto arredondado para o múltiplo de R$ 0,10 mais
- *    próximo (meio sobe), omitido quando não fica abaixo do preço cheio; e
- *    parcelamento até 10x com parcela mínima R$ 5 sobre o preço cheio;
+ *    percentual arredondado, faixa só em oferta; em promoção o `p` do ERP já é
+ *    o valor à vista no Pix e o `d` é o preço cheio (sem "de" riscado e sem
+ *    selo "−10%" na linha Pix);
+ *  - itens normais: Pix com 10% de desconto arredondado para o múltiplo de
+ *    R$ 0,10 mais próximo (meio sobe), omitido quando não fica abaixo do preço
+ *    cheio; parcelamento até 10x com parcela mínima R$ 5 sobre o preço cheio;
  *  - unidade: "cada" para UN, "/UNIDADE" para as demais;
  *  - parseProductDisplay remove "PROMOÇÃO" do título sem afetar a busca;
  *  - markup do card (oferta/normal/sem d/sem estoque/na lista), controles,
@@ -249,8 +251,8 @@ check("promoInfo: oferta com d válido, sem d, d inválido e item normal", () =>
   return "pct = round((de - p) / de * 100)";
 });
 
-check("pixPrice: 10% off arredondado para o múltiplo de R$ 0,10 (meio sobe)", () => {
-  assertEqual(call("pixPrice", PROMO), 30.5, "33.90 -> 30.51 -> 30.50");
+check("pixPrice: itens normais 10% off arredondado (meio sobe); promoção já é o Pix", () => {
+  assertEqual(call("pixPrice", PROMO), 33.9, "promocao: p do ERP ja e o valor no Pix");
   assertEqual(call("pixPrice", BARATO), 0.4, "0.40 -> 0.36 -> 0.40");
   assertEqual(call("pixPrice", NORMAL), 11.3, "12.50 -> 11.25 -> 11.30");
   assertEqual(call("pixPrice", SEM_ESTOQUE), 7.3, "8.10 -> 7.29 -> 7.30");
@@ -268,8 +270,20 @@ check("pixPrice: 10% off arredondado para o múltiplo de R$ 0,10 (meio sobe)", (
   return "";
 });
 
-check("pixInfo devolve null quando o valor arredondado não fica abaixo do preço", () => {
-  assertEqual(call("pixInfo", PROMO), { value: 30.5 }, "33.90");
+check("fullPrice: promoção com d válido usa d como cheio; demais usam p", () => {
+  assertEqual(call("fullPrice", PROMO), 37.9, "promocao: d=37.90 e o cheio");
+  assertEqual(call("fullPrice", PROMO_SEM_D), 99.9, "promocao sem d: p");
+  assertEqual(call("fullPrice", PROMO_D_INVALIDO), 20, "promocao com d invalido: p");
+  assertEqual(call("fullPrice", { ...PROMO, d: 37.9, p: 40 }), 40, "d <= p invalido: p");
+  assertEqual(call("fullPrice", NORMAL), 12.5, "normal: p");
+  assertEqual(call("fullPrice", BARATO), 0.4, "barato: p");
+  return "";
+});
+
+check("pixInfo: promoção mostra p (Pix) quando há d válido; normal só se arredondado < cheio", () => {
+  assertEqual(call("pixInfo", PROMO), { value: 33.9 }, "promocao: Pix = p (33.90) < cheio d (37.90)");
+  assertEqual(call("pixInfo", PROMO_SEM_D), null, "promocao sem d: sem cheio conhecido -> sem linha Pix");
+  assertEqual(call("pixInfo", PROMO_D_INVALIDO), null, "promocao com d invalido -> sem linha Pix");
   assertEqual(call("pixInfo", NORMAL), { value: 11.3 }, "12.50");
   assertEqual(call("pixInfo", BARATO), null, "0.40 empata (0.36 -> 0.40)");
   for (const preco of [0.2, 0.3, 0.4, 0.5]) {
@@ -291,7 +305,9 @@ check("installmentsInfo: até 10x, parcela mínima R$ 5, só com N >= 2", () => 
   assertEqual(call("installmentsInfo", { ...NORMAL, p: 5 }), null, "5.00 sem parcelas (1x abaixo do minimo)");
   assertEqual(call("installmentsInfo", { ...NORMAL, p: 10 }), { n: 2, value: 5 }, "10.00");
   assertEqual(call("installmentsInfo", NORMAL), { n: 2, value: 6.25 }, "12.50");
-  assertEqual(call("installmentsInfo", PROMO), { n: 6, value: 5.65 }, "33.90");
+  assertEqual(call("installmentsInfo", PROMO), { n: 7, value: 5.41 }, "promocao: cheio 37.90 -> 7x de 5.41");
+  assertEqual(call("installmentsInfo", PROMO_SEM_D), { n: 10, value: 9.99 }, "promocao sem d: fallback p 99.90");
+  assertEqual(call("installmentsInfo", PROMO_D_INVALIDO), { n: 4, value: 5 }, "promocao com d invalido: p 20.00");
   assertEqual(call("installmentsInfo", { ...NORMAL, p: 55 }), { n: 10, value: 5.5 }, "55.00 limita a 10x");
   assertEqual(call("installmentsInfo", { ...NORMAL, p: 2266.6 }), { n: 10, value: 226.66 }, "2266.60");
   return "";
@@ -318,16 +334,17 @@ check("parseProductDisplay tira PROMOÇÃO do título sem afetar a busca", () =>
   return title;
 });
 
-check("card de oferta (0649): faixa −11%, de R$ 37,90, preço vermelho, Pix e 6x", () => {
+check("card de oferta (0649): faixa −11%, cheio R$ 37,90, Pix R$ 33,90 sem −10%, 7x", () => {
   const html = cardHtml(PROMO);
   assert(html.includes('class="sku-card is-promo"'), "classes is-promo");
   assert(html.includes('data-code="0649"'), "data-code");
   assert(html.includes('class="sku-offer"'), "faixa de oferta");
   assert(html.includes("OFERTA") && html.includes("−11%"), "OFERTA −11%");
-  assert(html.includes("sku-de") && html.includes("37,90"), "'de' riscado R$ 37,90");
-  assert(html.includes("sku-price") && html.includes("33,90") && html.includes("cada"), "preco R$ 33,90 cada");
-  assert(html.includes("30,50") && html.includes("à vista no Pix") && html.includes("−10%"), "Pix R$ 30,50");
-  assert(html.includes("até 6x de") && html.includes("5,65") && html.includes("sem juros"), "até 6x de R$ 5,65");
+  assert(!html.includes("sku-de"), "sem 'de' riscado (d virou preco principal)");
+  assert(html.includes("sku-price") && html.includes("37,90") && html.includes("cada"), "preco cheio R$ 37,90 cada");
+  assert(html.includes("sku-pix") && html.includes("33,90") && html.includes("à vista no Pix"), "Pix R$ 33,90");
+  assert(!html.includes("sku-pix__badge") && !html.includes("10% de desconto no Pix"), "Pix de promocao sem selo -10%");
+  assert(html.includes("até 7x de") && html.includes("5,41") && html.includes("sem juros"), "até 7x de R$ 5,41");
   assert(html.includes('class="sku-add"') && html.includes('data-delta="1"'), "botao adicionar +1");
   assert(html.includes("Adicionar à minha lista"), "rotulo do botao");
   assert(html.includes("Pronta entrega") && html.includes("#0649"), "estoque/codigo");
@@ -354,14 +371,17 @@ check("card normal: sem faixa, preço escuro, 'cada' para UN e /MT para metro", 
   return "";
 });
 
-check("card em promoção sem d válido: faixa OFERTA sem % e sem 'de'", () => {
+check("card em promoção sem d válido: faixa OFERTA sem %, sem 'de' e sem linha Pix", () => {
   for (const p of [PROMO_SEM_D, PROMO_D_INVALIDO]) {
     const html = cardHtml(p);
     assert(html.includes('class="sku-card is-promo"'), `is-promo (${p.c})`);
     assert(html.includes('class="sku-offer"') && html.includes("OFERTA"), `faixa (${p.c})`);
     assert(!html.includes("sku-offer__pct"), `sem pct (${p.c})`);
     assert(!html.includes("sku-de"), `sem 'de' (${p.c})`);
+    assert(!html.includes("sku-pix") && !html.includes("à vista no Pix"), `sem linha Pix sem cheio conhecido (${p.c})`);
   }
+  const semD = cardHtml(PROMO_SEM_D);
+  assert(semD.includes("99,90") && semD.includes("até 10x de") && semD.includes("9,99"), "PROMO_SEM_D: preco/parcelas sobre p (fallback)");
   return "";
 });
 
@@ -414,8 +434,11 @@ check("modal: parcelas sobre preço cheio e oferta sem regressão", () => {
   const barato = modalHtml(BARATO);
   assert(!barato.includes("product-modal__pix") && !barato.includes("à vista no Pix"), "0.40 sem linha Pix no modal");
   const promo = modalHtml(PROMO);
-  assert(promo.includes("product-modal__offer") && promo.includes("sku-de") && promo.includes("37,90"), "oferta no modal");
-  assert(promo.includes("30,50") && promo.includes("até 6x de") && promo.includes("5,65"), "Pix/parcelas no modal");
+  assert(promo.includes("product-modal__offer") && !promo.includes("sku-de"), "oferta no modal sem 'de'");
+  assert(promo.includes("product-modal__price is-promo") && promo.includes("37,90"), "preco cheio R$ 37,90 em destaque");
+  assert(promo.includes("product-modal__pix") && promo.includes("33,90") && promo.includes("à vista no Pix"), "Pix R$ 33,90 no modal");
+  assert(!promo.includes("sku-pix__badge") && !promo.includes("10% de desconto no Pix"), "sem selo -10% no modal");
+  assert(promo.includes("até 7x de") && promo.includes("5,41"), "parcelas 7x de R$ 5,41 no modal");
   assert(!/promo[çc][aã]o/i.test(promo), "modal nao mostra PROMOÇÃO");
   return "";
 });
