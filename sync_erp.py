@@ -10,6 +10,11 @@ placeholder do ERP. Cada foto real vira hash8 (sha256 dos bytes originais) no
 campo opcional `f` e dois WebPs em `assets/produtos/`: `<hash>-t.webp` (160px)
 e `<hash>.webp` (ate 1000px). Arquivos existentes sao reaproveitados; orfaos
 sao removidos depois de gravar o catalogo.
+
+Promocao: o ERP sinaliza oferta pelo nome conter "PROMOÇÃO". O sync guarda o
+preco regular anterior no campo opcional `d` (sempre por ultimo, depois de `f`):
+promocao nova usa o preco anterior; promocao em andamento mantem o `d`; quando
+a palavra sai do nome, o `d` deixa de existir.
 """
 
 from __future__ import annotations
@@ -57,6 +62,63 @@ def _norm_txt(s: str) -> str:
 
 def _classificar_setor(nome: str, mapa_existente: dict[str, str], codigo: str) -> str:
     return classificar_produto(nome)
+
+
+_PROMO_NOME_RE = re.compile(r"\bpromoc(?:ao|oes)\b", re.IGNORECASE)
+
+
+def nome_em_promocao(nome: str) -> bool:
+    """True quando o nome traz a palavra PROMOÇÃO/PROMOÇÕES (sem acento/caixa)."""
+    texto = unicodedata.normalize("NFD", str(nome or ""))
+    texto = "".join(ch for ch in texto if unicodedata.category(ch) != "Mn")
+    return bool(_PROMO_NOME_RE.search(texto))
+
+
+def mapa_anteriores(existentes: list[dict]) -> dict[str, dict]:
+    """Indexa o catalogo anterior por codigo (preserva setor e preco 'de')."""
+    return {
+        str(p.get("c", "")).strip(): p
+        for p in existentes
+        if isinstance(p, dict) and str(p.get("c", "")).strip()
+    }
+
+
+def preco_regular_anterior(
+    codigo: str,
+    nome: str,
+    preco: float,
+    anteriores: dict[str, dict],
+) -> float | None:
+    """Retorna o preco regular ('de') de um item em promocao, ou None.
+
+    - Nome sem PROMOÇÃO -> None (promocao encerrada; o campo `d` some).
+    - Item ja em promocao com `d` valido (> preco) -> mantem o `d`.
+    - Promocao nova (anterior sem PROMOÇÃO) com preco anterior > preco -> usa o
+      preco anterior como `d`.
+    - Sem referencia valida -> None (a UI mostra 'OFERTA' sem percentual).
+    """
+    if not nome_em_promocao(nome):
+        return None
+    prev = anteriores.get(str(codigo or "").strip())
+    if not isinstance(prev, dict):
+        return None
+    try:
+        preco_atual = float(preco)
+    except (TypeError, ValueError):
+        return None
+    if nome_em_promocao(str(prev.get("n") or "")):
+        # Promocao em andamento: so mantem o `d` anterior se ainda for maior.
+        d_prev = prev.get("d")
+        if isinstance(d_prev, (int, float)) and not isinstance(d_prev, bool):
+            if float(d_prev) > preco_atual:
+                return round(float(d_prev), 2)
+        return None
+    # Promocao nova: o preco anterior (de item normal) vira o `d`.
+    p_prev = prev.get("p")
+    if isinstance(p_prev, (int, float)) and not isinstance(p_prev, bool):
+        if float(p_prev) > preco_atual:
+            return round(float(p_prev), 2)
+    return None
 
 
 def _parse_br_float(raw: Any) -> float:
@@ -344,6 +406,7 @@ async def sincronizar() -> int:
         except Exception:
             existentes = []
     mapa_setor = {str(p.get("c", "")).strip(): p.get("g", "Diversos") for p in existentes if p.get("c")}
+    anteriores = mapa_anteriores(existentes)
 
     cols = ["id_produto", "nome", "codigo_de_barras", "unidade", "quantidade", "arquivo", "valor_de_venda", "id"]
     rows_raw: list[dict] = []
@@ -440,6 +503,9 @@ async def sincronizar() -> int:
         foto_hash = registrar_foto(r.get("arquivo"), fotos_raw, codigo)
         if foto_hash:
             item["f"] = foto_hash
+        de = preco_regular_anterior(codigo, nome, preco, anteriores)
+        if de is not None:
+            item["d"] = de
         produtos.append(item)
 
     if len(produtos) < 100:

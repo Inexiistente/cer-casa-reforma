@@ -94,7 +94,7 @@ cmd /c "start_server.bat"           # sobe em http://localhost:8000 (ou defina P
 ## Verificação local (antes de publicar)
 
 ```powershell
-node tools\check.mjs                 # checagens do site/catálogo/fotos (zero dependências)
+node tools\check.mjs                 # checagens do site/catálogo/fotos/cards (zero dependências)
 node tools\stamp-assets.mjs          # atualiza ?v=<hash> de styles.css, app.js e assets/balcao.jpg
 node tools\stamp-assets.mjs --check  # falha se algum token estiver defasado
 $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
@@ -116,6 +116,14 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
   levou ~1,5 min dentro do timeout de 10 min do workflow); as seguintes só
   processam fotos novas/alteradas e removem órfãos. O download das fotos não
   depende de URL pública — vem embutido em base64 no próprio datatable.
+- **Cards e ofertas:** o catálogo mostra cards (foto, faixa `OFERTA` quando o nome
+  do ERP contém "PROMOÇÃO" e há `d` = preço regular anterior, Pix −10% e parcelas
+  até 10x sem juros com parcela mínima de R$ 5). O `d` é gravado pelo `sync_erp.py`
+  a partir do catálogo anterior: itens que entram em promoção no ERP ganham `d` no
+  sync seguinte e o perdem quando a palavra sai do nome; `tools\check.mjs` valida o
+  schema `{c,n,u,p,s,g[,f][,d]}` (`d > p` e só com "PROMOÇÃO" no nome). Os testes
+  `tests\test_cards_ui.mjs`, `tests\test_fotos_ui.mjs` e `tests\test_promocao.py`
+  cobrem a regra e a UI.
 
 ## Estado da produção (verificado em 23/12/2026)
 

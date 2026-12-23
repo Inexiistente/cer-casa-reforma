@@ -10,8 +10,9 @@ publicado em `https://cercasaereforma.com.br/` via GitHub Pages
 
 - `index.html` + `styles.css` + `app.js` — interface (vanilla JS, sem build/bundler).
 - `produtos.json` / `produtos.js` / `produtos-meta.json` — catálogo publicado
-  (~3.004 SKUs `{c,n,u,p,s,g[,f]}`; `f` = hash8 da foto, opcional). **Gerados pelo
-  bot do ERP** a cada 30 min; não editar à mão (exceto reclassificação em lote via
+  (~3.004 SKUs `{c,n,u,p,s,g[,f][,d]}`; `f` = hash8 da foto, opcional; `d` = preço
+  regular anterior, opcional e só em promoção). **Gerados pelo bot do ERP** a cada
+  30 min; não editar à mão (exceto reclassificação em lote via
   `tools/reclassificar_catalogo.py`).
 - `assets/produtos/` — fotos dos produtos geradas pelo sync: `<hash8>-t.webp`
   (miniatura 160px) e `<hash8>.webp` (até 1000px), content-addressed, deduplicadas
@@ -24,17 +25,19 @@ publicado em `https://cercasaereforma.com.br/` via GitHub Pages
 - `.github/workflows/sync-erp.yml` — workflow agendado (`schedule` + `workflow_dispatch`).
 - `PUBLICAR.md` — instruções de publicação e produção.
 - `tools/` — `reclassificar_catalogo.py`, `stamp-assets.mjs`, `check.mjs`.
-- `tests/` — testes Python (stdlib `unittest`: classificador, catálogo e fotos) e
-  testes Node sem dependências (`test_busca.mjs`, `test_fotos_ui.mjs`).
+- `tests/` — testes Python (stdlib `unittest`: classificador, catálogo, fotos e
+  promoção) e testes Node sem dependências (`test_busca.mjs`, `test_fotos_ui.mjs`,
+  `test_cards_ui.mjs`).
 
 ## Comandos úteis
 
 Requerem apenas Node 18+ (sem dependências npm):
 
 ```powershell
-node tools\check.mjs              # checagens do site/catálogo/fotos (exit 0 = PASS; inclui busca e UI de fotos)
+node tools\check.mjs              # checagens do site/catálogo/fotos (exit 0 = PASS; inclui busca, UI de fotos e cards)
 node tests\test_busca.mjs         # só a regressão da busca do catálogo
-node tests\test_fotos_ui.mjs      # só a regressão da UI de fotos (miniatura + modal)
+node tests\test_fotos_ui.mjs      # só a regressão da UI de fotos (mídia do card + modal)
+node tests\test_cards_ui.mjs      # só a regressão dos cards (oferta, Pix, parcelas, unidade, markup)
 node tools\stamp-assets.mjs       # atualiza ?v=<hash> em index.html
 node tools\stamp-assets.mjs --check
 node --check app.js               # sintaxe JS
@@ -107,8 +110,9 @@ cmd /c "start_server.bat"                               # sobe servidor local
   WebP, PNG ou AVIF); sem foto = placeholder `produto-sem-imagem.jpg`. Não há URL
   pública da foto.
 - **Catálogo:** cada item com foto real ganha o campo opcional `f` (8 hex =
-  `sha256(bytes originais)[:8]`), sempre por último: `{c,n,u,p,s,g,f}`. Item sem
-  foto fica `{c,n,u,p,s,g}`.
+  `sha256(bytes originais)[:8]`); itens em promoção podem ganhar `d` (preço regular
+  anterior) depois de `f`. A ordem é fixa: `{c,n,u,p,s,g[,f][,d]}` (item sem foto
+  nem promoção fica `{c,n,u,p,s,g}`; sem foto e com promoção, `{c,n,u,p,s,g,d}`).
 - **Arquivos:** `assets/produtos/<f>-t.webp` (miniatura, lado máx. 160px, q72) e
   `assets/produtos/<f>.webp` (foto maior, lado máx. 1000px, q80). Nomes imutáveis
   por conteúdo → cache pode ser eterno; **não** recebem `?v=` no `index.html` e
@@ -130,18 +134,58 @@ cmd /c "start_server.bat"                               # sobe servidor local
   fotos, evitando deadlock); o publish usa
   `git add -A -- produtos.json produtos.js produtos-meta.json assets/produtos` e
   `git diff --cached --quiet` para detectar inclusões/remoções.
-- **Check (`tools/check.mjs`):** aceita `{c,n,u,p,s,g[,f]}`, valida `f` com
+- **Check (`tools/check.mjs`):** aceita `{c,n,u,p,s,g[,f][,d]}`, valida `f` com
   `^[0-9a-f]{8}$`, exige `<f>.webp` e `<f>-t.webp` não vazios, reprova órfãos em
-  `assets/produtos/` e executa `tests/test_fotos_ui.mjs`.
-- **UI (`app.js`):** `productPhotoHash/ThumbUrl/PhotoUrl`, `buildSkuThumbHtml` e
-  `buildProductModalHtml` são helpers puros (testados em Node/vm). A linha do
-  catálogo ganha `.sku-thumb` (56px) com o tile do setor (`getSectorCadSvg(p.g)`)
-  atrás da `<img loading="lazy" decoding="async">`; sem foto ou erro de carga
-  (`error` capturado no `#grid`, classe `is-broken`) fica só o tile. Clicar na
-  miniatura ou no nome (`.sku-name__btn`) abre um `<dialog class="product-dialog">`
-  criado dinamicamente com a foto maior (`<f>.webp`), dados do produto, +1/+5 e
-  WhatsApp; fecha com Esc, × ou clique fora, devolve o foco ao gatilho e fecha
-  antes de `mutateQuote`/`toast` (o `<dialog>` fica na top layer).
+  `assets/produtos/` e executa `tests/test_fotos_ui.mjs` e `tests/test_cards_ui.mjs`
+  (check #14). Para `d`: número finito `> p` e só com "PROMOÇÃO" no nome.
+- **UI (`app.js`/`styles.css`):** o catálogo é uma grade de cards `.sku-grid` >
+  `.sku-card` (3 colunas ≥1360px; 2 em 961–1359px e ≤820px; 3 no layout empilhado
+  821–960px), no lugar das antigas linhas `.sku-row`. Cada card tem: mídia 4:3
+  (`.sku-card__media`) com o tile do setor (`getSectorCadSvg(p.g)`) atrás da foto
+  (`<f>.webp` com `srcset` `<f>-t.webp 160w`/`<f>.webp 1000w`, `loading="lazy"`,
+  `decoding="async"`), pill de estoque (`Pronta entrega`/`Sob consulta`), faixa
+  `OFERTA` (só em promoção), meta `#código` + setor, nome (`.sku-name__btn`, clamp
+  de 2 linhas), preço cheio (`R$ X` + unidade), Pix, parcelas e o controle: botão
+  "Adicionar à minha lista" (`.sku-add`) que vira stepper `− qty +` (`.step-pill`)
+  quando o item está na lista; sem estoque mantém o link de consulta no WhatsApp
+  (`.q-consult`). Helpers puros testados em Node/vm: `productPhotoHash/ThumbUrl/
+  PhotoUrl`, `buildSkuCardMediaHtml`, `buildSkuPriceHtml`, `buildSkuCardHtml`,
+  `buildSkuControlsHtml`, `buildProductModalHtml`, `promoInfo`, `pixPrice`,
+  `installmentsInfo`, `productUnitLabel`. Imagem quebrada é capturada no `#grid`
+  (`error` em `.sku-card__img` → `img.hidden = true` + `.sku-card__media.is-broken`
+  revela o tile). No modal, clicar na foto (`.sku-card__photo`) ou no nome abre um
+  `<dialog class="product-dialog">` criado dinamicamente com a foto maior
+  (`<f>.webp`), oferta/`de`/Pix/parcelas, dados do produto, +1/+5 e WhatsApp; fecha
+  com Esc, × ou clique fora, devolve o foco ao gatilho e fecha antes de
+  `mutateQuote`/`toast` (o `<dialog>` fica na top layer).
+
+### Promoção e preço de exibição (`d` e regras de preço)
+
+- **Detecção:** o ERP sinaliza oferta pela palavra "PROMOÇÃO"/"PROMOÇÕES" no nome
+  (`n`), reconhecida sem acento/caixa (`nome_em_promocao()` em `sync_erp.py`,
+  `isPromoName()` em `app.js`, `nomeEmPromocao()` em `tools/check.mjs`). O título
+  exibido remove a palavra (`parseProductDisplay`), mas a busca continua usando `p.n`
+  inteiro (buscar "promocao" acha os itens).
+- **Campo `d`:** preço regular anterior (número `> p`, arredondado a 2 casas),
+  gravado pelo sync em `sync_erp.py` (`mapa_anteriores` + `preco_regular_anterior`)
+  e replicado em `erp_server.py`. Regras: promoção nova (item antes normal) usa o
+  preço anterior; promoção em andamento (anterior já com "PROMOÇÃO" no nome) mantém
+  o `d` anterior se ainda for `> p` (não usa preço de promoção como "de"); se a
+  palavra sair do nome, `d` deixa de existir; sem referência válida, o item fica só
+  com a faixa `OFERTA` (sem percentual). No catálogo publicado, o seed inicial
+  `0649` tem `d: 37.9` (aplicado no clone de deploy/ambiente de teste — o
+  `produtos.json` local defasado não tem `d`).
+- **Exibição (`app.js`):** `promoInfo(p)` → `{isPromo, de, pct}` (`pct =
+  round((de-p)/de*100)`, só com `pct >= 1`); `pixPrice(p)` = 10% off
+  (`round(p*0.9, 2)`); `installmentsInfo(p)` = até `min(10, floor(p/5))` parcelas
+  sem juros sobre o preço cheio, só com `n >= 2` (parcela mínima R$ 5);
+  `productUnitLabel(u)` = `"cada"` para `UN`/`un`, `"/<u>"` para as demais e `""`
+  quando vazia. Oferta: faixa vermelha `OFERTA` + `−N%` e preço principal em
+  `--sale-text`; item normal usa `--ink`. O modal usa as mesmas regras (unidade
+  incluída).
+- **Testes:** `tests/test_promocao.py` (regra do `d` no sync; `sync_erp.py` e
+  `erp_server.py` compartilham os helpers), `tests/test_cards_ui.mjs` (helpers e
+  markup dos cards) e `tests/test_fotos_ui.mjs` (mídia/modal).
 
 ### Servidor local (`erp_server.py` / `start_server.bat`)
 

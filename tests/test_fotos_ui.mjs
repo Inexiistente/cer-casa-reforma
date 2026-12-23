@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
- * test_fotos_ui.mjs — regressão da UI de fotos do catálogo (zero dependências).
+ * test_fotos_ui.mjs - regressão da UI de fotos do catálogo (zero dependências).
  *
  * Carrega app.js num sandbox Node (vm) com stubs mínimos de DOM e confere os
- * helpers puros e o markup gerado para a miniatura/tile e o modal do produto:
+ * helpers puros e o markup gerado para a mídia do card e o modal do produto:
  *  - productPhotoHash aceita só hash8 [0-9a-f]; rejeita ausente/inválido;
  *  - productThumbUrl / productPhotoUrl apontam para assets/produtos;
- *  - buildSkuThumbHtml: com foto -> botão + tile do setor + <img> lazy/async
- *    56x56; sem foto -> só tile (sem <img>); escapa título/código;
+ *  - buildSkuCardMediaHtml: com foto -> botão + tile do setor + <img> grande
+ *    (src .webp, srcset -t 160w + 1000w, lazy/async); sem foto -> só tile;
+ *    selo OFERTA só em item com "PROMOÇÃO" no nome; escapa título/código;
  *  - buildProductModalHtml: foto maior + título/código/setor/preço/estoque,
- *    +1/+5 (data-modal-delta), WhatsApp e fechar; sem foto -> tile; escapa HTML.
+ *    oferta/Pix/parcelas quando aplicável, +1/+5 (data-modal-delta), WhatsApp
+ *    e fechar; sem foto -> tile; escapa HTML.
  *
  * Uso: node tests/test_fotos_ui.mjs   (exit 0 = PASS, 1 = FAIL)
  */
@@ -115,9 +117,9 @@ function titleOf(product) {
   app.__p = product;
   return evalIn("parseProductDisplay(__p).title");
 }
-function thumbHtml(product) {
+function mediaHtml(product) {
   app.__p = product;
-  return evalIn("buildSkuThumbHtml(__p)");
+  return evalIn("buildSkuCardMediaHtml(__p)");
 }
 function modalHtml(product) {
   app.__p = product;
@@ -131,10 +133,10 @@ function check(label, fn) {
   total++;
   try {
     const detail = fn();
-    console.log(`[PASS] ${label}${detail ? ` — ${detail}` : ""}`);
+    console.log(`[PASS] ${label}${detail ? ` - ${detail}` : ""}`);
   } catch (err) {
     failures++;
-    console.log(`[FAIL] ${label} — ${err && err.message ? err.message : err}`);
+    console.log(`[FAIL] ${label} - ${err && err.message ? err.message : err}`);
   }
 }
 
@@ -184,6 +186,24 @@ const ESPECIAL = {
   g: "Argamassas e Rejuntes",
   f: "0123abcd",
 };
+const OFERTA = {
+  c: "0649",
+  n: "CIMENTO CP3 32 liz PROMOÇÃO",
+  u: "UN",
+  p: 33.9,
+  s: true,
+  g: "Cimento, Blocos e Telhas",
+  f: "d85f1db3",
+  d: 37.9,
+};
+const OFERTA_SEM_D = {
+  c: "0700",
+  n: "TINTA ACRILICA PROMOÇÃO",
+  u: "UN",
+  p: 99.9,
+  s: true,
+  g: "Tintas",
+};
 
 check("productPhotoHash aceita somente hash8 [0-9a-f]", () => {
   assertEqual(hashOf("a1b2c3d4"), "a1b2c3d4", "hash valido");
@@ -204,43 +224,63 @@ check("productThumbUrl/productPhotoUrl apontam para assets/produtos", () => {
   return "";
 });
 
-check("miniatura com foto: botão + tile do setor + <img> lazy/async 56px", () => {
-  const html = thumbHtml(COM_FOTO);
+check("mídia do card com foto: botão + tile + <img> grande (srcset/lazy)", () => {
+  const html = mediaHtml(COM_FOTO);
   const title = titleOf(COM_FOTO);
-  assert(html.includes('class="sku-thumb"'), "classe sku-thumb");
+  assert(html.includes('class="sku-card__media"'), "media do card");
   assert(!html.includes("is-tile"), "item com foto nao deve marcar is-tile");
+  assert(html.includes('class="sku-card__photo"'), "botao da foto");
   assert(html.includes('data-open-product="2795"'), "data-open-product");
   assert(html.includes("<svg"), "tile do setor (svg) atras da foto");
-  assert(html.includes('src="assets/produtos/a1b2c3d4-t.webp"'), "src da miniatura");
+  assert(html.includes('class="sku-card__img"'), "classe da imagem");
+  assert(html.includes('src="assets/produtos/a1b2c3d4.webp"'), "src da foto grande");
+  assert(html.includes('srcset="assets/produtos/a1b2c3d4-t.webp 160w, assets/produtos/a1b2c3d4.webp 1000w"'), "srcset 160w/1000w");
   assert(html.includes('loading="lazy"'), "loading=lazy");
   assert(html.includes('decoding="async"'), "decoding=async");
-  assert(html.includes('width="56"') && html.includes('height="56"'), "dimensoes 56x56");
   assert(html.includes('alt=""'), "alt vazio (botao tem aria-label)");
   assert(html.includes(`aria-label="Ver foto e detalhes de ${title}"`), "aria-label com titulo");
+  assert(html.includes("Pronta entrega"), "estoque");
+  assert(!html.includes("sku-offer"), "item normal nao mostra faixa de oferta");
   return title;
 });
 
-check("miniatura sem foto: tile do setor, sem <img>", () => {
-  const html = thumbHtml(SEM_FOTO);
-  assert(html.includes("sku-thumb is-tile"), "marca is-tile");
+check("mídia do card sem foto: tile do setor, sem <img>", () => {
+  const html = mediaHtml(SEM_FOTO);
+  assert(html.includes("sku-card__media is-tile"), "marca is-tile");
   assert(!html.includes("<img"), "nao deve ter <img>");
   assert(html.includes("<svg"), "tile svg");
   assert(html.includes('data-open-product="8647"'), "data-open-product");
   assert(html.includes('aria-label="Ver foto e detalhes de '), "aria-label");
+  assert(html.includes("Sob consulta"), "estoque sob consulta");
+  assert(html.includes("sku-stock--out"), "classe de estoque fuera");
   return "";
 });
 
-check("miniatura escapa código e título (aspas / < > / &)", () => {
-  const html = thumbHtml(ESPECIAL);
+check("mídia do card escapa código e título (aspas / < > / &)", () => {
+  const html = mediaHtml(ESPECIAL);
   assert(!html.includes("<y>"), "tag crua do titulo nao deve aparecer");
   assert(!html.includes('data-open-product="A"'), "codigo cru nao deve aparecer");
-  assert(html.includes("A&quot;1&lt;2&gt;"), "codigo escapado");
+  assert(html.includes('data-open-product="A&quot;1&lt;2&gt;"'), "codigo escapado");
   assert(html.includes("&lt;y&gt;"), "titulo escapado (< >)");
   assert(html.includes("&amp;"), "titulo escapado (&)");
   return "";
 });
 
-check("modal com foto: foto maior, dados, +1/+5, WhatsApp e fechar", () => {
+check("mídia do card: faixa OFERTA só com PROMOÇÃO (e % só com preço anterior)", () => {
+  const comDe = mediaHtml(OFERTA);
+  assert(comDe.includes('class="sku-offer"'), "faixa sku-offer");
+  assert(comDe.includes("OFERTA"), "texto OFERTA");
+  assert(comDe.includes("−11%"), "percentual −11%");
+  assert(comDe.includes('aria-label="Oferta com 11% de desconto"'), "aria-label da oferta");
+
+  const semDe = mediaHtml(OFERTA_SEM_D);
+  assert(semDe.includes('class="sku-offer"'), "faixa sem de");
+  assert(semDe.includes("OFERTA"), "texto OFERTA sem de");
+  assert(!semDe.includes("sku-offer__pct"), "sem percentual quando nao ha preco anterior");
+  return "com de: −11%; sem de: só OFERTA";
+});
+
+check("modal com foto: foto maior, dados, preço, Pix, +1/+5, WhatsApp e fechar", () => {
   const html = modalHtml(COM_FOTO);
   const title = titleOf(COM_FOTO);
   assert(html.includes('class="product-modal"'), "card do modal");
@@ -254,7 +294,12 @@ check("modal com foto: foto maior, dados, +1/+5, WhatsApp e fechar", () => {
   assert(html.includes("Cimento, Blocos e Telhas"), "setor");
   assert(html.includes("Pronta entrega"), "estoque");
   assert(html.includes("R$") && html.includes("0,40"), "preco BRL");
-  assert(html.includes("/UN"), "unidade");
+  assert(html.includes("<small>cada</small>"), "unidade 'cada' (UN), igual ao card");
+  assert(!html.includes("/UN"), "nao mostra /UN cru no modal");
+  assert(html.includes("product-modal__pricing"), "bloco de preco");
+  assert(html.includes("product-modal__pix") && html.includes("0,36") && html.includes("à vista no Pix"), "Pix com 10% off");
+  assert(!html.includes("product-modal__offer"), "sem oferta em item normal");
+  assert(!html.includes("sem juros"), "R$ 0,40 nao tem parcelamento");
   assert(html.includes('data-modal-delta="1"'), "+1");
   assert(html.includes('data-modal-delta="5"'), "+5");
   assert(html.includes("https://wa.me/5531982926011?text="), "whatsapp");
@@ -276,6 +321,22 @@ check("modal sem foto / f inválido: tile do setor, sem imagem", () => {
     assert(html.includes("data-modal-close"), `fechar (${p.c})`);
   }
   return "";
+});
+
+check("modal de oferta: faixa, 'de', preço em vermelho, Pix e parcelas", () => {
+  const html = modalHtml(OFERTA);
+  const title = titleOf(OFERTA);
+  assert(!/promo[çc][aã]o/i.test(title), "titulo sem PROMOÇÃO");
+  assert(!/promo[çc][aã]o/i.test(html), "modal nao exibe a palavra PROMOÇÃO");
+  assert(html.includes("product-modal__offer"), "bloco de oferta");
+  assert(html.includes("sku-offer--inline"), "faixa inline");
+  assert(html.includes("OFERTA") && html.includes("−11%"), "OFERTA −11%");
+  assert(html.includes("sku-de") && html.includes("37,90"), "preco anterior riscado");
+  assert(html.includes("product-modal__price is-promo"), "preco de oferta em destaque");
+  assert(html.includes("33,90"), "preco atual");
+  assert(html.includes("30,51") && html.includes("à vista no Pix"), "Pix R$ 30,51");
+  assert(html.includes("até 6x de") && html.includes("5,65") && html.includes("sem juros"), "parcelas até 6x");
+  return title;
 });
 
 check("modal mostra specs extraídas do nome (chips)", () => {

@@ -67,7 +67,13 @@ from app import storage as erp_storage  # noqa: E402
 from app.erp.centauro import CentauroERP  # noqa: E402
 
 from classificador import classificar_produto, norm_txt  # noqa: E402
-from sync_erp import materializar_fotos, podar_fotos_orfas, registrar_foto  # noqa: E402
+from sync_erp import (  # noqa: E402
+    mapa_anteriores,
+    materializar_fotos,
+    podar_fotos_orfas,
+    preco_regular_anterior,
+    registrar_foto,
+)
 
 PRODUTOS_JSON = SITE_DIR / "produtos.json"
 PRODUTOS_JS = SITE_DIR / "produtos.js"
@@ -135,6 +141,7 @@ async def buscar_produtos_erp() -> list[dict]:
     # Mapa codigo -> setor ja curado no site para manter a organizacao editorial
     existentes = _carregar_produtos_disco()
     mapa_setor = {str(p.get("c", "")).strip(): p.get("g", "Diversos") for p in existentes if p.get("c")}
+    anteriores = mapa_anteriores(existentes)
 
     cols = ["id_produto", "nome", "codigo_de_barras", "unidade", "quantidade", "arquivo", "valor_de_venda", "id"]
     rows_raw: list[dict] = []
@@ -219,6 +226,9 @@ async def buscar_produtos_erp() -> list[dict]:
         foto_hash = registrar_foto(r.get("arquivo"), fotos_raw, codigo)
         if foto_hash:
             item["f"] = foto_hash
+        de = preco_regular_anterior(codigo, nome, preco, anteriores)
+        if de is not None:
+            item["d"] = de
         produtos.append(item)
 
     materializar_fotos(produtos, fotos_raw)

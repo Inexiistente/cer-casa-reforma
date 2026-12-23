@@ -9,13 +9,15 @@
  *  4. IDs usados em app.js existem no index.html (allowlist: IDs dinamicos);
  *  5. tokens de cache `?v=` batem com o hash do conteudo (tools/stamp-assets.mjs);
  *  6. produtos.json e produtos.js sao identicos;
- *  7. catalogo integro: campos/tipos, codigo unico, setor conhecido, meta.total;
+ *  7. catalogo integro: campos/tipos, codigo unico, setor conhecido, meta.total
+ *     e campo opcional `d` (preco regular anterior, so com PROMOÇÃO no nome);
  *  8. chaves do styles.css balanceadas;
  *  9. start_server.bat apenas ASCII (evita mojibake no cmd);
  * 10. index.html referencia produtos.js e app.js;
  * 11. busca do catalogo filtra por texto NO NOME (tests/test_busca.mjs);
  * 12. fotos do catalogo: cada `f` tem `<f>.webp` e `<f>-t.webp`; sem órfãos;
- * 13. UI de fotos: helpers/markup de miniatura e modal (tests/test_fotos_ui.mjs).
+ * 13. UI de fotos: helpers/markup da media do card e modal (tests/test_fotos_ui.mjs);
+ * 14. UI de cards: oferta, preco cheio, Pix, parcelas e controles (tests/test_cards_ui.mjs).
  *
  * Uso: node tools/check.mjs   (exit 0 = PASS, 1 = FAIL)
  */
@@ -107,6 +109,7 @@ check("sintaxe JS (node --check)", () => {
     "tools/check.mjs",
     "tests/test_busca.mjs",
     "tests/test_fotos_ui.mjs",
+    "tests/test_cards_ui.mjs",
   ];
   for (const f of arquivos) {
     mustExist(f);
@@ -198,14 +201,24 @@ check("catalogo (campos, tipos, unicidade, meta)", () => {
   const codigos = new Set();
   const setores = new Map();
   let comFoto = 0;
+  let comOferta = 0;
+  const promoNomeRe = /\bpromoc(?:ao|oes)\b/;
+  const nomeEmPromocao = (nome) =>
+    promoNomeRe.test(String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+  const CAMPOS_OK = new Set([
+    "c,n,u,p,s,g",
+    "c,n,u,p,s,g,f",
+    "c,n,u,p,s,g,d",
+    "c,n,u,p,s,g,f,d",
+  ]);
   for (let i = 0; i < produtos.length; i++) {
     const p = produtos[i];
     const onde = `indice ${i} (${p && p.c})`;
     if (!p || typeof p !== "object") throw new Error(`${onde}: item invalido`);
-    // f e opcional e vem sempre por ultimo: {c,n,u,p,s,g} ou {c,n,u,p,s,g,f}
+    // f e d sao opcionais e vem sempre por ultimo: {c,n,u,p,s,g[,f][,d]}
     const campos = Object.keys(p).join(",");
-    if (campos !== "c,n,u,p,s,g" && campos !== "c,n,u,p,s,g,f") {
-      throw new Error(`${onde}: campos != c,n,u,p,s,g[,f]`);
+    if (!CAMPOS_OK.has(campos)) {
+      throw new Error(`${onde}: campos != c,n,u,p,s,g[,f][,d]`);
     }
     if (typeof p.c !== "string" || !p.c.trim()) throw new Error(`${onde}: c invalido`);
     if (typeof p.n !== "string" || !p.n.trim()) throw new Error(`${onde}: n invalido`);
@@ -220,13 +233,22 @@ check("catalogo (campos, tipos, unicidade, meta)", () => {
       }
       comFoto++;
     }
+    if ("d" in p) {
+      if (typeof p.d !== "number" || !Number.isFinite(p.d) || p.d <= p.p) {
+        throw new Error(`${onde}: d invalido (esperado numero finito > p)`);
+      }
+      if (!nomeEmPromocao(p.n)) {
+        throw new Error(`${onde}: d presente sem PROMOÇÃO no nome`);
+      }
+      comOferta++;
+    }
     if (codigos.has(p.c)) throw new Error(`${onde}: codigo duplicado`);
     codigos.add(p.c);
     setores.set(p.g, (setores.get(p.g) || 0) + 1);
   }
   const faltando = [...SETORES].filter((s) => !setores.has(s));
   if (faltando.length) throw new Error(`setores sem itens: ${faltando.join(", ")}`);
-  return `${produtos.length} itens, ${setores.size} setores, Diversos=${setores.get("Diversos")}, fotos=${comFoto}`;
+  return `${produtos.length} itens, ${setores.size} setores, Diversos=${setores.get("Diversos")}, fotos=${comFoto}, ofertas=${comOferta}`;
 });
 
 // 8. CSS com chaves balanceadas
@@ -311,10 +333,24 @@ check("fotos do catalogo (assets referenciados, sem órfãos)", () => {
   return `${hashes.size} foto(s) (${hashes.size * 2} arquivos) referenciadas, 0 órfãos`;
 });
 
-// 13. UI de fotos (miniatura + modal): helpers/markup
+// 13. UI de fotos (media do card + modal): helpers/markup
 check("UI de fotos (tests/test_fotos_ui.mjs)", () => {
   mustExist("tests/test_fotos_ui.mjs");
   const r = spawnSync(process.execPath, [path.join(SITE_DIR, "tests", "test_fotos_ui.mjs")], {
+    encoding: "utf8",
+  });
+  if (r.status !== 0) {
+    const saida = (r.stderr || r.stdout || "erro desconhecido").trim().split(/\r?\n/);
+    throw new Error(saida.slice(-3).join(" | "));
+  }
+  const linha = (r.stdout || "").split(/\r?\n/).find((l) => l.startsWith("PASS:"));
+  return linha ? linha.replace(/^PASS:\s*/, "") : "ok";
+});
+
+// 14. UI de cards: oferta, preco cheio, Pix, parcelas e controles
+check("UI de cards (tests/test_cards_ui.mjs)", () => {
+  mustExist("tests/test_cards_ui.mjs");
+  const r = spawnSync(process.execPath, [path.join(SITE_DIR, "tests", "test_cards_ui.mjs")], {
     encoding: "utf8",
   });
   if (r.status !== 0) {

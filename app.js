@@ -238,6 +238,9 @@ function parseProductDisplay(p) {
   let raw = String(p.n || "").trim();
   const specs = [];
 
+  // "PROMOÇÃO" no nome do ERP vira selo de oferta no card, não texto do título.
+  raw = raw.replace(/\bpromo[cç](?:[aã]o|[oõ]es)\b\.?/gi, " ").replace(/\s+/g, " ").trim();
+
   raw = raw.replace(/\(([^)]+)\)/g, (_, inner) => {
     const cleaned = formatReadablePhrase(inner.replace(/N\*\s*/i, "Nº ").trim());
     if (cleaned && cleaned.length <= 28) specs.push(cleaned);
@@ -268,6 +271,46 @@ function parseProductDisplay(p) {
   };
   DISPLAY_CACHE.set(p.c, result);
   return result;
+}
+
+/* ==========================================================================
+   1b. PREÇO CHEIO, PIX (10% OFF), PARCELAS (ATÉ 10X, MÍN. R$ 5) E OFERTA
+   ========================================================================== */
+const PROMO_NAME_RE = /\bpromoc(?:ao|oes)\b/;
+const PIX_DISCOUNT = 0.1;
+const INSTALLMENT_MAX = 10;
+const INSTALLMENT_MIN_VALUE = 5;
+
+function isPromoName(nome) {
+  return PROMO_NAME_RE.test(norm(nome));
+}
+
+function promoInfo(p) {
+  const isPromo = isPromoName(p && p.n);
+  const rawDe = p && p.d;
+  const de = isPromo && typeof rawDe === "number" && Number.isFinite(rawDe) && rawDe > p.p ? rawDe : null;
+  let pct = null;
+  if (de) {
+    const raw = Math.round(((de - p.p) / de) * 100);
+    pct = raw >= 1 ? raw : null;
+  }
+  return { isPromo, de, pct };
+}
+
+function pixPrice(p) {
+  return Math.round(p.p * (1 - PIX_DISCOUNT) * 100) / 100;
+}
+
+function installmentsInfo(p) {
+  const n = Math.min(INSTALLMENT_MAX, Math.floor(p.p / INSTALLMENT_MIN_VALUE));
+  if (n < 2) return null;
+  return { n, value: Math.round((p.p / n) * 100) / 100 };
+}
+
+function productUnitLabel(u) {
+  const unit = String(u || "").trim();
+  if (!unit) return "";
+  return unit.toUpperCase() === "UN" ? "cada" : `/${unit}`;
 }
 
 /* ==========================================================================
@@ -407,24 +450,64 @@ function buildSectorTileHtml(sectorName, extraClass = "") {
   return `<span class="${cls}" aria-hidden="true">${getSectorCadSvg(sectorName)}</span>`;
 }
 
-function buildSkuThumbHtml(p) {
-  const title = parseProductDisplay(p).title;
+function buildPromoBadgeHtml(p, inline = false) {
+  const promo = promoInfo(p);
+  if (!promo.isPromo) return "";
+  const cls = inline ? "sku-offer sku-offer--inline" : "sku-offer";
+  const pct = promo.pct ? `<span class="sku-offer__pct" aria-hidden="true">−${promo.pct}%</span>` : "";
+  return `<span class="${cls}" role="note" aria-label="Oferta${promo.pct ? ` com ${promo.pct}% de desconto` : ""}"><span class="sku-offer__tag" aria-hidden="true">OFERTA</span>${pct}</span>`;
+}
+
+function buildSkuCardMediaHtml(p) {
+  const parsed = parseProductDisplay(p);
   const thumb = productThumbUrl(p);
+  const photo = productPhotoUrl(p);
   const code = escapeHtml(p.c);
-  const label = escapeHtml(title);
-  return `<button class="sku-thumb${thumb ? "" : " is-tile"}" type="button" data-open-product="${code}" aria-label="Ver foto e detalhes de ${label}" title="Ver foto e detalhes">
-      ${buildSectorTileHtml(p.g)}
-      ${thumb ? `<img class="sku-thumb__img" src="${thumb}" width="56" height="56" loading="lazy" decoding="async" alt="">` : ""}
-    </button>`;
+  const label = escapeHtml(parsed.title);
+  const img = photo
+    ? `<img class="sku-card__img" src="${photo}" srcset="${thumb} 160w, ${photo} 1000w" sizes="(max-width: 820px) 46vw, (max-width: 960px) 31vw, (max-width: 1359px) 300px, 240px" loading="lazy" decoding="async" alt="">`
+    : "";
+  return `<div class="sku-card__media${photo ? "" : " is-tile"}">
+        <button class="sku-card__photo" type="button" data-open-product="${code}" aria-label="Ver foto e detalhes de ${label}" title="Ver foto e detalhes">
+          ${buildSectorTileHtml(p.g)}
+          ${img}
+        </button>
+        ${buildPromoBadgeHtml(p)}
+        <span class="sku-stock sku-card__stock ${p.s ? "sku-stock--in" : "sku-stock--out"}">${p.s ? "Pronta entrega" : "Sob consulta"}</span>
+      </div>`;
+}
+
+function buildSkuPriceHtml(p) {
+  const promo = promoInfo(p);
+  const inst = installmentsInfo(p);
+  const de = promo.de ? `<span class="sku-de">de ${brl.format(promo.de)}</span>` : "";
+  const instHtml = inst
+    ? `<span class="sku-installments">até ${inst.n}x de ${brl.format(inst.value)} sem juros</span>`
+    : "";
+  return `
+    <div class="sku-card__price">
+      ${de}
+      <span class="sku-price">${brl.format(p.p)}<small>${escapeHtml(productUnitLabel(p.u))}</small></span>
+      <span class="sku-pix"><strong>${brl.format(pixPrice(p))}</strong> à vista no Pix <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span></span>
+      ${instHtml}
+    </div>`;
 }
 
 function buildProductModalHtml(p) {
   const parsed = parseProductDisplay(p);
   const title = parsed.title;
   const photo = productPhotoUrl(p);
+  const promo = promoInfo(p);
+  const inst = installmentsInfo(p);
   const askUrl = waLink(`Olá! Vi no site o item "${title}" (cód. ${p.c}) e gostaria de confirmar disponibilidade no balcão.`);
   const specsHtml = parsed.specs.length
     ? `<div class="product-modal__specs">${parsed.specs.map((sp) => `<span class="spec-chip">${escapeHtml(sp)}</span>`).join("")}</div>`
+    : "";
+  const offerHtml = promo.isPromo
+    ? `<div class="product-modal__offer">${buildPromoBadgeHtml(p, true)}${promo.de ? `<span class="sku-de">de ${brl.format(promo.de)}</span>` : ""}</div>`
+    : "";
+  const instHtml = inst
+    ? `<div class="product-modal__installments">até ${inst.n}x de ${brl.format(inst.value)} sem juros</div>`
     : "";
   return `
     <div class="product-modal">
@@ -436,14 +519,19 @@ function buildProductModalHtml(p) {
         ${photo ? `<img class="product-modal__img" src="${photo}" alt="Foto de ${escapeHtml(title)}" decoding="async">` : ""}
       </div>
       <div class="product-modal__info">
-        <div class="sku-row__meta">
+        <div class="sku-meta">
           <span class="sku-code">#${escapeHtml(p.c || "—")}</span>
           <span class="sku-sector">${escapeHtml(p.g)}</span>
           <span class="sku-stock ${p.s ? "sku-stock--in" : "sku-stock--out"}">${p.s ? "Pronta entrega" : "Sob consulta"}</span>
         </div>
         <h3 class="product-modal__title" id="productModalTitle">${escapeHtml(title)}</h3>
         ${specsHtml}
-        <div class="product-modal__price">${brl.format(p.p)}<small>/${escapeHtml(p.u)}</small></div>
+        <div class="product-modal__pricing">
+          ${offerHtml}
+          <div class="product-modal__price${promo.isPromo ? " is-promo" : ""}">${brl.format(p.p)}<small>${escapeHtml(productUnitLabel(p.u))}</small></div>
+          <div class="product-modal__pix"><strong>${brl.format(pixPrice(p))}</strong> à vista no Pix <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span></div>
+          ${instHtml}
+        </div>
         <div class="product-modal__actions">
           <button class="q-add q-add--primary" type="button" data-modal-delta="1" title="Adicionar 1 à minha lista">+1</button>
           <button class="q-add" type="button" data-modal-delta="5" title="Adicionar 5 à minha lista">+5</button>
@@ -1087,29 +1175,57 @@ function getFilteredProducts() {
 }
 
 function buildSkuControlsHtml(p, qtyIn) {
-  const askUrl = waLink(`Olá! Vi no site o item "${p.n}" (cód. ${p.c}) e gostaria de confirmar disponibilidade no balcão.`);
+  const askUrl = waLink(`Olá! Vi no site o item "${parseProductDisplay(p).title}" (cód. ${p.c}) e gostaria de confirmar disponibilidade no balcão.`);
   const consultBtn = !p.s
-    ? `<a class="q-consult" href="${askUrl}" target="_blank" rel="noopener" title="Confirmar estoque no WhatsApp" aria-label="Confirmar no WhatsApp">
+    ? `<a class="q-consult" href="${escapeHtml(askUrl)}" target="_blank" rel="noopener" title="Confirmar estoque no WhatsApp" aria-label="Confirmar no WhatsApp">
          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
        </a>`
     : "";
 
   if (qtyIn > 0) {
     return `
-      ${consultBtn}
       <div class="step-pill" role="group" aria-label="Quantidade na minha lista">
         <button class="step-pill__btn" type="button" data-code="${escapeHtml(p.c)}" data-delta="-1" aria-label="Diminuir 1">−</button>
         <span class="step-pill__qty">${qtyIn}</span>
         <button class="step-pill__btn" type="button" data-code="${escapeHtml(p.c)}" data-delta="1" aria-label="Adicionar 1">+</button>
       </div>
-      <button class="q-add" type="button" data-code="${escapeHtml(p.c)}" data-delta="5" title="Somar +5">+5</button>`;
+      ${consultBtn}`;
   }
 
   return `
-    ${consultBtn}
-    <button class="q-add q-add--primary" type="button" data-code="${escapeHtml(p.c)}" data-delta="1" title="Adicionar 1">+1</button>
-    <button class="q-add" type="button" data-code="${escapeHtml(p.c)}" data-delta="5" title="Adicionar 5">+5</button>
-    <button class="q-add" type="button" data-code="${escapeHtml(p.c)}" data-delta="10" title="Adicionar 10">+10</button>`;
+    <button class="sku-add" type="button" data-code="${escapeHtml(p.c)}" data-delta="1" title="Adicionar 1 à minha lista">Adicionar à minha lista</button>
+    ${consultBtn}`;
+}
+
+function buildSkuCardHtml(p, rawQuery, qtyIn) {
+  const parsed = parseProductDisplay(p);
+  const promo = promoInfo(p);
+  const titleHtml = highlightText(parsed.title, rawQuery);
+  const codeHtml = highlightText(p.c || "—", rawQuery);
+  const specsHtml = parsed.specs
+    .map((sp) => `<span class="spec-chip">${highlightText(sp, rawQuery)}</span>`)
+    .join("");
+  const classes = ["sku-card"];
+  if (promo.isPromo) classes.push("is-promo");
+  if (!p.s) classes.push("is-out");
+  if (qtyIn > 0) classes.push("in-slip");
+
+  return `
+      <article class="${classes.join(" ")}" data-code="${escapeHtml(p.c)}">
+        ${buildSkuCardMediaHtml(p)}
+        <div class="sku-card__body">
+          <div class="sku-meta">
+            <span class="sku-code">#${codeHtml}</span>
+            <span class="sku-sector">${escapeHtml(p.g)}</span>
+          </div>
+          <h3 class="sku-name"><button type="button" class="sku-name__btn" data-open-product="${escapeHtml(p.c)}">${titleHtml}</button></h3>
+          ${specsHtml ? `<div class="sku-specs">${specsHtml}</div>` : ""}
+        </div>
+        ${buildSkuPriceHtml(p)}
+        <div class="sku-controls">
+          ${buildSkuControlsHtml(p, qtyIn)}
+        </div>
+      </article>`;
 }
 
 function renderCatalog(withContextSettle = false) {
@@ -1156,38 +1272,9 @@ function renderCatalog(withContextSettle = false) {
     });
   } else {
     grid.innerHTML = slice.map((p) => {
-      const parsed = parseProductDisplay(p);
       const entry = quote.get(p.c);
       const qtyIn = entry ? entry.qty : 0;
-      const titleHtml = highlightText(parsed.title, rawQuery);
-      const codeHtml = highlightText(p.c || "—", rawQuery);
-      const specsHtml = parsed.specs
-        .map((sp) => `<span class="spec-chip">${highlightText(sp, rawQuery)}</span>`)
-        .join("");
-
-      return `
-      <article class="sku-row ${p.s ? "" : "is-out"} ${qtyIn > 0 ? "in-slip" : ""}" data-code="${escapeHtml(p.c)}">
-        <div class="sku-row__left">
-          ${buildSkuThumbHtml(p)}
-          <div class="sku-row__body">
-            <div class="sku-row__meta">
-              <span class="sku-code">#${codeHtml}</span>
-              <span class="sku-sector">${escapeHtml(p.g)}</span>
-              <span class="sku-stock ${p.s ? "sku-stock--in" : "sku-stock--out"}">${p.s ? "Pronta entrega" : "Sob consulta"}</span>
-            </div>
-            <div class="sku-title-line">
-              <h3 class="sku-name"><button type="button" class="sku-name__btn" data-open-product="${escapeHtml(p.c)}">${titleHtml}</button></h3>
-              ${specsHtml ? `<span class="sku-specs">${specsHtml}</span>` : ""}
-            </div>
-          </div>
-        </div>
-        <div class="sku-row__right">
-          <span class="sku-price">${brl.format(p.p)}<small>/${escapeHtml(p.u)}</small></span>
-          <div class="sku-controls">
-            ${buildSkuControlsHtml(p, qtyIn)}
-          </div>
-        </div>
-      </article>`;
+      return buildSkuCardHtml(p, rawQuery, qtyIn);
     }).join("");
   }
 
@@ -1210,11 +1297,11 @@ function patchSkuRow(code) {
   patchHeroBenchRow(code);
   const p = PRODUCT_BY_CODE.get(code);
   if (!p) return;
-  const row = $(`#grid .sku-row[data-code="${CSS.escape(code)}"]`);
-  if (!row) return;
+  const card = $(`#grid .sku-card[data-code="${CSS.escape(code)}"]`);
+  if (!card) return;
   const qtyIn = quote.get(code)?.qty || 0;
-  row.classList.toggle("in-slip", qtyIn > 0);
-  const ctrls = $(".sku-controls", row);
+  card.classList.toggle("in-slip", qtyIn > 0);
+  const ctrls = $(".sku-controls", card);
   if (ctrls) ctrls.innerHTML = buildSkuControlsHtml(p, qtyIn);
 }
 
@@ -1252,7 +1339,7 @@ function syncSlipContainer(containerEl) {
       containerEl.innerHTML = `
         <div class="slip-empty">
           <strong>Minha lista está vazia</strong>
-          Adicione materiais clicando em <b>+1</b>, <b>+5</b> ou usando os kits prontos.
+          Adicione materiais pelos cards ou usando os kits prontos.
         </div>`;
     }
     return;
@@ -2269,12 +2356,12 @@ function wireInteractions() {
       toast(`+${delta} ${parseProductDisplay(p).title}`);
     }
   });
-  // "error" nao borbulha: capturar no grid para revelar o tile quando a miniatura falha.
+  // "error" nao borbulha: capturar no grid para revelar o tile quando a foto do card falha.
   gridEl?.addEventListener("error", (e) => {
     const img = e.target;
-    if (!img || !img.classList || !img.classList.contains("sku-thumb__img")) return;
-    img.closest(".sku-thumb")?.classList.add("is-broken");
+    if (!img || !img.classList || !img.classList.contains("sku-card__img")) return;
     img.hidden = true;
+    img.closest(".sku-card__media")?.classList.add("is-broken");
   }, true);
 
   function onSlipAction(e) {

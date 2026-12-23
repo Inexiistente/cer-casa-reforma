@@ -18,6 +18,14 @@ if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
 from classificador import classificar_produto  # noqa: E402
+from sync_erp import nome_em_promocao  # noqa: E402
+
+CHAVES_VALIDAS = (
+    {"c", "n", "u", "p", "s", "g"},
+    {"c", "n", "u", "p", "s", "g", "f"},
+    {"c", "n", "u", "p", "s", "g", "d"},
+    {"c", "n", "u", "p", "s", "g", "f", "d"},
+)
 
 PRODUTOS_JSON = RAIZ / "produtos.json"
 PRODUTOS_JS = RAIZ / "produtos.js"
@@ -57,10 +65,7 @@ class TestCatalogo(unittest.TestCase):
         vistos: set[str] = set()
         for p in self.produtos:
             with self.subTest(codigo=p.get("c")):
-                self.assertIn(
-                    set(p),
-                    ({"c", "n", "u", "p", "s", "g"}, {"c", "n", "u", "p", "s", "g", "f"}),
-                )
+                self.assertIn(set(p), CHAVES_VALIDAS)
                 self.assertIsInstance(p["c"], str)
                 self.assertTrue(p["c"].strip())
                 self.assertIsInstance(p["n"], str)
@@ -73,6 +78,15 @@ class TestCatalogo(unittest.TestCase):
                 if "f" in p:
                     self.assertIsInstance(p["f"], str)
                     self.assertRegex(p["f"], r"^[0-9a-f]{8}$")
+                if "d" in p:
+                    # d = preco regular anterior: numero finito > p, so em promocao.
+                    self.assertIsInstance(p["d"], (int, float))
+                    self.assertNotIsInstance(p["d"], bool)
+                    self.assertGreater(p["d"], p["p"])
+                    self.assertTrue(
+                        nome_em_promocao(p["n"]),
+                        f"d presente sem PROMOCAO no nome: {p['c']}",
+                    )
                 self.assertNotIn(p["c"], vistos, f"codigo duplicado: {p['c']}")
                 vistos.add(p["c"])
 
