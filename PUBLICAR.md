@@ -212,4 +212,19 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
   `app.js?v=f91caad3` (`assets/balcao.jpg?v=7a5e32f3`). Validado em produção:
   Pages run `51424503362` `success`, `prod_check.py` OK (15 checks) e
   `prod_validate.py` **24/24 PASS**.
+- **Forma de pagamento na "Minha lista" + promoção nos preços compactos
+  (23/12/2026, `81a8b90`)**: seletor Crédito (1x padrão) / Débito / PIX /
+  Dinheiro no painel e no drawer, com parcelas no crédito (1x..min(10,
+  floor(total/5)), mín. R$ 5) e preferência em `cer_payment_v1`; linhas da lista
+  no preço cheio; totais por método (crédito sem desconto; PIX/dinheiro 10% nos
+  normais + `(d − p)` nas promoções; débito 5,5% sobre o cheio; desconto em
+  múltiplo de R$ 0,10, meio sobe): 0649 → crédito R$ 37,90 (até 7x de R$ 5,41),
+  PIX/dinheiro R$ 33,90 (−R$ 4,00), débito R$ 35,80 (−R$ 2,10); 0647 no PIX
+  8,10 → 7,30; combo 0649+0647 → 46,00 / 41,20 / 43,50; mensagem do WhatsApp
+  com pagamento, parcelas (crédito), subtotal, desconto e total; preços
+  compactos (bench do hero, mini-spec do setor, preview da busca, paleta de
+  comandos) com "de R$ d" riscado + valor do Pix em vermelho. Tokens
+  `styles.css?v=2c36d904` e `app.js?v=0377e869` (`assets/balcao.jpg?v=7a5e32f3`).
+  Validado em produção: Pages run `51436373652` `success`, `prod_check.py` OK
+  (17 checks) e `prod_validate.py` **34/34 PASS**.
 - Nada mais é necessário para o sync de produção.
