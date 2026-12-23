@@ -2070,8 +2070,7 @@ p { margin: 0; }
   padding: 0.55rem;
   border: 0;
   background: transparent;
-  display: grid;
-  place-items: center;
+  display: block;
   cursor: zoom-in;
   color: var(--ink-faint);
   transition: transform var(--dur-press) var(--ease-out);
@@ -2092,6 +2091,7 @@ p { margin: 0; }
   width: 100%;
   height: 100%;
   object-fit: contain;
+  object-position: center;
   background: #fff;
   border-radius: 2px;
 }
