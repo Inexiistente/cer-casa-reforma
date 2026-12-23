@@ -174,4 +174,16 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
   Card e modal usam a mesma regra (`pixPrice`/`pixInfo`). Token
   `app.js?v=0425adb8`. Validado em produção: `prod_check.py` OK e
   `prod_validate.py` 24/24 PASS (0649 Pix R$ 30,50; 0647 R$ 7,30; 0019 sem Pix).
+- **Pix de promoção (23/12/2026, `4619f26`)**: em item com "PROMOÇÃO" no nome o
+  `p` do ERP já é o valor à vista no Pix e o `d` é o preço cheio. O `0649` passa a
+  exibir cheio R$ 37,90 em vermelho, linha "R$ 33,90 à vista no Pix" sem selo
+  `−10%`, faixa `OFERTA −11%`, sem "de" riscado e parcelas sobre o cheio (até 7x
+  de R$ 5,41 sem juros); itens normais inalterados (`0647` R$ 8,10 → Pix R$ 7,30
+  com selo `−10%`; 55 itens baratos seguem sem linha Pix). Promoção sem `d` válido
+  fica sem linha Pix. Token `app.js?v=0500cb09` (`styles.css?v=84990049`
+  inalterado; `.sku-de` órfão no CSS). Validado em produção: `prod_check.py` OK
+  (15 checks) e `prod_validate.py` **24/24 PASS** (Pages run `51419600500`
+  `success`). Fora do escopo (inalterado): "Minha lista" (total/linhas), bench,
+  `spec-mini-row`, `pop-row__price` e `cmd-item__price` seguem exibindo `p`
+  (R$ 33,90 no `0649`).
 - Nada mais é necessário para o sync de produção.
