@@ -32,7 +32,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=095306ec">
+<link rel="stylesheet" href="styles.css?v=2c36d904">
 </head>
 <body>
 <div class="grain-layer" aria-hidden="true"></div>
@@ -513,9 +513,32 @@
           <div class="order-slip__body" id="comandaList"></div>
 
           <div class="order-slip__foot">
-            <div class="order-slip__total-row">
-              <span class="mono">SUBTOTAL DE PRATELEIRA</span>
-              <strong class="order-slip__total tabular" id="comandaTotal">R$ 0,00</strong>
+            <div class="pay-picker">
+              <span class="mono pay-picker__label" aria-hidden="true">FORMA DE PAGAMENTO</span>
+              <div class="pay-picker__opts" role="radiogroup" aria-label="Forma de pagamento">
+                <label class="pay-opt"><input class="pay-opt__input" type="radio" name="pay-method-panel" value="credito" data-pay-method checked><span class="pay-opt__face">Crédito</span></label>
+                <label class="pay-opt"><input class="pay-opt__input" type="radio" name="pay-method-panel" value="debito" data-pay-method><span class="pay-opt__face">Débito</span></label>
+                <label class="pay-opt"><input class="pay-opt__input" type="radio" name="pay-method-panel" value="pix" data-pay-method><span class="pay-opt__face">PIX</span></label>
+                <label class="pay-opt"><input class="pay-opt__input" type="radio" name="pay-method-panel" value="dinheiro" data-pay-method><span class="pay-opt__face">Dinheiro</span></label>
+              </div>
+              <div class="pay-inst" data-inst-wrap hidden>
+                <label class="mono" for="comandaInst">PARCELAS</label>
+                <select class="pay-inst__select tabular" id="comandaInst" data-inst-select aria-label="Parcelamento sem juros"></select>
+              </div>
+            </div>
+            <div class="order-slip__totals">
+              <div class="order-slip__total-row" data-total-row="subtotal" hidden>
+                <span class="mono">SUBTOTAL DE PRATELEIRA</span>
+                <strong class="order-slip__sub tabular" data-total-subtotal>R$ 0,00</strong>
+              </div>
+              <div class="order-slip__total-row" data-total-row="discount" hidden>
+                <span class="mono" data-discount-label>DESCONTO (10%)</span>
+                <strong class="order-slip__discount tabular" data-total-discount>−R$ 0,00</strong>
+              </div>
+              <div class="order-slip__total-row">
+                <span class="mono" data-total-label>SUBTOTAL DE PRATELEIRA</span>
+                <strong class="order-slip__total tabular" id="comandaTotal">R$ 0,00</strong>
+              </div>
             </div>
             <button class="btn btn--amber btn--full order-slip__submit" id="comandaSend" type="button" disabled>
               Enviar minha lista no WhatsApp →
@@ -691,9 +714,32 @@
   </div>
   <div class="sheet-drawer__body" id="drawerBody"></div>
   <div class="sheet-drawer__foot">
-    <div class="sheet-drawer__total">
-      <span class="mono">SUBTOTAL DE PRATELEIRA</span>
-      <strong class="tabular" id="drawerTotal">R$ 0,00</strong>
+    <div class="pay-picker">
+      <span class="mono pay-picker__label" aria-hidden="true">FORMA DE PAGAMENTO</span>
+      <div class="pay-picker__opts" role="radiogroup" aria-label="Forma de pagamento">
+        <label class="pay-opt"><input class="pay-opt__input" type="radio" name="pay-method-drawer" value="credito" data-pay-method checked><span class="pay-opt__face">Crédito</span></label>
+        <label class="pay-opt"><input class="pay-opt__input" type="radio" name="pay-method-drawer" value="debito" data-pay-method><span class="pay-opt__face">Débito</span></label>
+        <label class="pay-opt"><input class="pay-opt__input" type="radio" name="pay-method-drawer" value="pix" data-pay-method><span class="pay-opt__face">PIX</span></label>
+        <label class="pay-opt"><input class="pay-opt__input" type="radio" name="pay-method-drawer" value="dinheiro" data-pay-method><span class="pay-opt__face">Dinheiro</span></label>
+      </div>
+      <div class="pay-inst" data-inst-wrap hidden>
+        <label class="mono" for="drawerInst">PARCELAS</label>
+        <select class="pay-inst__select tabular" id="drawerInst" data-inst-select aria-label="Parcelamento sem juros"></select>
+      </div>
+    </div>
+    <div class="sheet-drawer__totals">
+      <div class="sheet-drawer__total" data-total-row="subtotal" hidden>
+        <span class="mono">SUBTOTAL DE PRATELEIRA</span>
+        <strong class="sheet-drawer__sub tabular" data-total-subtotal>R$ 0,00</strong>
+      </div>
+      <div class="sheet-drawer__total" data-total-row="discount" hidden>
+        <span class="mono" data-discount-label>DESCONTO (10%)</span>
+        <strong class="sheet-drawer__discount tabular" data-total-discount>−R$ 0,00</strong>
+      </div>
+      <div class="sheet-drawer__total">
+        <span class="mono" data-total-label>SUBTOTAL DE PRATELEIRA</span>
+        <strong class="tabular" id="drawerTotal">R$ 0,00</strong>
+      </div>
     </div>
     <button class="btn btn--amber btn--lg btn--full" id="quoteSend" type="button">Enviar minha lista no WhatsApp →</button>
     <button class="sheet-drawer__clear mono" id="quoteClear" type="button">Esvaziar minha lista</button>
@@ -721,6 +767,6 @@
 <div class="toast-viewport" id="toastStack" role="status" aria-live="polite"></div>
 
 <script src="produtos.js"></script>
-<script src="app.js?v=f91caad3"></script>
+<script src="app.js?v=0377e869"></script>
 </body>
 </html>

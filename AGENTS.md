@@ -37,7 +37,7 @@ Requerem apenas Node 18+ (sem dependências npm):
 node tools\check.mjs              # checagens do site/catálogo/fotos (exit 0 = PASS; inclui busca, UI de fotos e cards)
 node tests\test_busca.mjs         # só a regressão da busca do catálogo
 node tests\test_fotos_ui.mjs      # só a regressão da UI de fotos (mídia do card + modal)
-node tests\test_cards_ui.mjs      # só a regressão dos cards (oferta, Pix, parcelas, unidade, markup)
+node tests\test_cards_ui.mjs      # só a regressão dos cards (oferta, Pix, parcelas, unidade, markup) e da "Minha lista" I8 (pagamento, totais, WhatsApp, preço inline)
 node tools\stamp-assets.mjs       # atualiza ?v=<hash> em index.html
 node tools\stamp-assets.mjs --check
 node --check app.js               # sintaxe JS
@@ -154,7 +154,10 @@ cmd /c "start_server.bat"                               # sobe servidor local
   (`.q-consult`). Helpers puros testados em Node/vm: `productPhotoHash/ThumbUrl/
   PhotoUrl`, `buildSkuCardMediaHtml`, `buildSkuPriceHtml`, `buildSkuCardHtml`,
   `buildSkuControlsHtml`, `buildProductModalHtml`, `promoInfo`, `fullPrice`,
-  `pixPrice`, `pixInfo`, `installmentsInfo`, `productUnitLabel`. Imagem quebrada é capturada no `#grid`
+  `pixPrice`, `pixInfo`, `installmentsInfo`, `productUnitLabel`; na "Minha lista"
+  (I8): `paymentUiCopy`, `parsePaymentPref`, `normalizePaymentMethod`,
+  `normalizeInstallments`, `listTotals`, `buildQuoteMessage`,
+  `buildInlinePriceHtml`, `buildSlipItemMarkup` e `syncQuotePaymentUI`. Imagem quebrada é capturada no `#grid`
   (`error` em `.sku-card__img` → `img.hidden = true` + `.sku-card__media.is-broken`
   revela o tile). No modal, clicar na foto (`.sku-card__photo`) ou no nome abre um
   `<dialog class="product-dialog">` criado dinamicamente com a foto maior
@@ -206,8 +209,71 @@ cmd /c "start_server.bat"                               # sobe servidor local
   usa as mesmas regras (unidade incluída; `.sku-de` dentro de
   `.product-modal__offer`).
 - **Testes:** `tests/test_promocao.py` (regra do `d` no sync; `sync_erp.py` e
-  `erp_server.py` compartilham os helpers), `tests/test_cards_ui.mjs` (helpers e
-  markup dos cards) e `tests/test_fotos_ui.mjs` (mídia/modal).
+  `erp_server.py` compartilham os helpers), `tests/test_cards_ui.mjs` (23
+  checagens: helpers/markup dos cards + 8 checks I8) e `tests/test_fotos_ui.mjs`
+  (mídia/modal).
+
+### Forma de pagamento e totais da "Minha lista" (I8)
+
+- **Seletor:** painel (`#comandaPanel`) e drawer (`#drawer`) têm o mesmo bloco
+  `.pay-picker` com 4 rádios `input[data-pay-method]` (`name="pay-method-panel"` /
+  `"pay-method-drawer"`, valores `credito`, `debito`, `pix`, `dinheiro`; **Crédito
+  1x é o padrão**, marcado com `checked` no HTML) e o `select[data-inst-select]`
+  de parcelas (`#comandaInst` / `#drawerInst`), visível só no crédito com 2+
+  parcelas possíveis (`[data-inst-wrap][hidden]`). Um listener `change` delegado
+  em `document` (em `wireInteractions`) atualiza `paymentMethod` /
+  `creditInstallments`, chama `persistPayment()` e `updateQuoteUI(true)`;
+  `syncQuotePaymentUI(totals)` sincroniza os dois painéis (rádios, selects,
+  linhas de subtotal/desconto, rótulos e `hidden`).
+- **Preferência:** `localStorage["cer_payment_v1"]` = `{"method","installments"}`
+  (omitido quando crédito 1x; `parsePaymentPref` cai para crédito com JSON
+  inválido e preserva `installments` normalizado; `normalizeInstallments` limita
+  a 1..10; método inválido → crédito). `savedPayment` é lido no topo do script
+  (antes do boot).
+- **Regras de preço (`listTotals(entries, method, installments)`, aritmética em
+  centavos):** as linhas da lista (`buildSlipItemMarkup`) ficam sempre no preço
+  cheio (`fullPrice`: promoção com `d` → `d`; senão `p`), em todos os métodos; os
+  descontos aparecem só no bloco de totais. **Crédito:** subtotal cheio, sem
+  desconto; parcelas `1x..min(10, floor(total/5))` (≥ 2, senão 1x), parcela
+  `round(total/n)`; `installments` efetivo = `clamp(pedido, 1, máx)`.
+  **PIX/dinheiro:** 10% sobre os itens normais + `(d − p)` dos itens em promoção
+  com `d` válido (promoção sem `d` entra com `p` e sem desconto), arredondado ao
+  múltiplo de R$ 0,10 mais próximo (meio sobe): `floor((normalCents + 50)/100)*10`
+  + `Σ qty×(d−p)`. **Débito:** 5,5% sobre o subtotal cheio, mesmo arredondamento:
+  `floor((subtotalCents×55 + 5000)/10000)*10`. `total = subtotal − desconto`.
+  Exemplos: 0649 crédito = 37,90 (até 7x de 5,41); PIX/dinheiro = 37,90 − 4,00 =
+  33,90; débito = 37,90 − 2,10 = 35,80; 0647 no PIX = 8,10 − 0,80 = 7,30; combo
+  0649+0647: crédito 46,00 (até 9x de 5,11), PIX 46,00 − 4,80 = 41,20, débito
+  46,00 − 2,50 = 43,50.
+- **Rótulos (`paymentUiCopy`):** crédito → "SUBTOTAL DE PRATELEIRA" / "Total";
+  PIX → "DESCONTO (10%)" / "TOTAL NO PIX" / "Total no PIX"; dinheiro →
+  "DESCONTO (10%)" / "TOTAL EM DINHEIRO" / "Total em dinheiro"; débito →
+  "DESCONTO (5,5%)" / "TOTAL NO DÉBITO" / "Total no débito". Lista vazia mostra
+  "SUBTOTAL DE PRATELEIRA" e R$ 0,00 (mantém o rádio escolhido); a linha de
+  desconto só aparece quando `> 0`.
+- **Uso do total:** `#comandaTotal`, `#drawerTotal`, `#quoteTotal` (dock) e o
+  badge/contador usam `totals.total`; `sendQuoteWhatsApp` monta a mensagem com
+  `buildQuoteMessage(entries, method, installments)` (linhas no preço cheio;
+  `Pagamento: Cartão de crédito — Nx de R$ Y sem juros` ou o rótulo do método;
+  `Subtotal`; `Desconto (P%)` com `−` quando houver; `Total ...`).
+- **Preço inline em promoção (I8):** `buildInlinePriceHtml(p, withSlashUnit)` é
+  usado nos 4 pontos compactos — hero/bench (`#heroLiveSample .bench-item__price`,
+  `.is-promo`), mini-spec do setor (`#specItems .spec-mini-row strong`), preview
+  da busca (`#heroPreview .pop-row__price`) e paleta de comandos
+  (`#cmdResults .cmd-item__price`): em promoção mostra
+  `<small class="promo-inline__de">de R$ d</small>` riscado (só com `d` válido) +
+  `<b class="promo-inline__now">R$ p[/UN]</b>` em vermelho (`--sale-on-dark`
+  `#ff8a80` no escuro/bench/spec; `--sale-text` no claro do preview/paleta; "de"
+  em `#bdb6a8` no escuro e `--ink-muted`/`--ink-secondary` no claro); item normal
+  mantém o texto de sempre (`brl.format(p.p)`). O card e o modal não usam esse
+  helper (seguem a regra I7 própria).
+- **CSS:** `--sale-on-dark: #ff8a80`; `.pay-picker` / `.pay-opt*` / `.pay-inst*`
+  / `.order-slip__totals` / `.sheet-drawer__totals` (após `.order-slip__note`);
+  `.promo-inline__*` / `.is-promo` (após `.cmd-item__price`), com `[data-theme="dark"]`
+  para o "de" no preview/paleta.
+- **Testes:** `tests/test_cards_ui.mjs` (8 checagens I8: `paymentUiCopy`,
+  `parsePaymentPref`/normalização, `listTotals` crédito/PIX-dinheiro/débito,
+  `buildQuoteMessage`, `buildInlinePriceHtml`, `buildSlipItemMarkup`).
 
 ### Servidor local (`erp_server.py` / `start_server.bat`)
 

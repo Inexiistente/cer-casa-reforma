@@ -131,6 +131,20 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
   schema `{c,n,u,p,s,g[,f][,d]}` (`d > p` e só com "PROMOÇÃO" no nome). Os testes
   `tests\test_cards_ui.mjs`, `tests\test_fotos_ui.mjs` e `tests\test_promocao.py`
   cobrem a regra e a UI.
+- **Forma de pagamento da "Minha lista" (I8):** o painel lateral e o drawer têm
+  seletor de forma de pagamento (Crédito 1x padrão, Débito, PIX, Dinheiro) com
+  parcelas no crédito (até `min(10, floor(total/5))`, mín. R$ 5) e preferência em
+  `localStorage["cer_payment_v1"]` (omitida no padrão crédito 1x). As linhas da
+  lista ficam sempre no preço cheio (`fullPrice`: em promoção usa `d`); os
+  descontos ficam no bloco de totais: PIX/dinheiro = 10% nos itens normais +
+  `(d − p)` nas promoções; débito = 5,5% sobre o cheio; arredondamento ao
+  múltiplo de R$ 0,10 mais próximo (meio sobe). Ex.: 0649 → crédito R$ 37,90
+  (até 7x de R$ 5,41), PIX/dinheiro R$ 33,90 (desconto R$ 4,00), débito R$ 35,80
+  (desconto R$ 2,10). A mensagem do WhatsApp inclui forma de pagamento, parcelas
+  (crédito), subtotal, desconto e total. Os preços compactos (bench do hero,
+  mini-spec do setor, preview da busca e paleta de comandos) também exibem
+  "de R$ d" riscado + valor do Pix em vermelho para itens com "PROMOÇÃO" no nome.
+  Coberto por `tests\test_cards_ui.mjs` (23 checagens).
 
 ## Estado da produção (verificado em 23/12/2026)
 

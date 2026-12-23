@@ -33,6 +33,8 @@
   --sale-text: #b3261e;
   --sale-tint: rgba(198, 40, 40, 0.08);
   --sale-border: rgba(198, 40, 40, 0.34);
+  /* Vermelho de desconto/preço em superfícies escuras (painel, drawer, hero, mini-spec) */
+  --sale-on-dark: #ff8a80;
 
   /* Crisp Architectural Hairlines & Optical Shadows */
   --hairline: rgba(14, 14, 12, 0.095);
@@ -2748,6 +2750,119 @@ mark.hl {
 .order-slip__submit.is-sending { background: var(--emerald); color: #041d13; }
 .order-slip__note { text-align: center; font-size: 0.61rem !important; color: #7c7569 !important; }
 
+/* Forma de pagamento da "Minha lista" (painel obsidian + drawer) */
+.pay-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+.pay-picker__label {
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  color: #9c9588;
+}
+.pay-picker__opts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.26rem;
+}
+.pay-opt {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.pay-opt__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pay-opt__face {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 0.2rem 0.2rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  color: #d8d2c7;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.pay-opt:hover .pay-opt__face { background: rgba(255, 255, 255, 0.1); }
+.pay-opt__input:checked + .pay-opt__face {
+  background: #f5ba36;
+  color: #120d02;
+  box-shadow: inset 0 0 0 1px #f5ba36;
+}
+.pay-opt__input:focus-visible + .pay-opt__face {
+  outline: 2px solid #f5ba36;
+  outline-offset: 2px;
+}
+.pay-inst {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.pay-inst[hidden] { display: none; }
+.pay-inst .mono { font-size: 0.6rem; color: #9c9588; }
+.pay-inst__select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 6px;
+  background: #1a1915;
+  color: #f3efe6;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color-scheme: dark;
+}
+.pay-inst__select:focus-visible { outline: 2px solid #f5ba36; outline-offset: 2px; }
+.order-slip__totals,
+.sheet-drawer__totals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+.order-slip__total-row[hidden],
+.sheet-drawer__total[hidden] { display: none; }
+.order-slip__sub,
+.order-slip__discount {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.order-slip__sub { font-weight: 700; color: #d8d2c7; }
+.order-slip__discount { font-weight: 800; color: var(--sale-on-dark); }
+.sheet-drawer__total strong.sheet-drawer__sub {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #d8d2c7;
+  white-space: nowrap;
+}
+.sheet-drawer__total strong.sheet-drawer__discount {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--sale-on-dark);
+  white-space: nowrap;
+}
+
 /* ==========================================================================
    CHAPTER 04 — STORE MANIFESTO & SCHEDULE (OBSIDIAN DARKROOM)
    ========================================================================== */
@@ -3193,6 +3308,44 @@ mark.hl {
 .cmd-item__meta { font-family: "JetBrains Mono", monospace; font-size: 0.66rem; color: var(--ink-muted); }
 .cmd-item__right { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
 .cmd-item__price { font-family: "Archivo", sans-serif; font-weight: 850; color: var(--amber-text); font-variant-numeric: tabular-nums; }
+
+/* Preço em promoção inline (hero/bench, mini-spec do setor, preview da busca e paleta) */
+.bench-item__price.is-promo,
+.spec-mini-row strong.is-promo,
+.pop-row__price.is-promo,
+.cmd-item__price.is-promo {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.promo-inline__de {
+  display: block;
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 500;
+  font-size: 0.58rem;
+  line-height: 1.2;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  white-space: nowrap;
+}
+.promo-inline__now {
+  display: block;
+  font-weight: inherit;
+  font-size: inherit;
+  white-space: nowrap;
+}
+.bench-item__price.is-promo,
+.spec-mini-row strong.is-promo { color: var(--sale-on-dark); }
+.bench-item__price.is-promo .promo-inline__de,
+.spec-mini-row strong.is-promo .promo-inline__de { color: #bdb6a8; }
+.pop-row__price.is-promo,
+.cmd-item__price.is-promo { color: var(--sale-text); }
+.pop-row__price.is-promo .promo-inline__de,
+.cmd-item__price.is-promo .promo-inline__de { color: var(--ink-muted); }
+[data-theme="dark"] .pop-row__price.is-promo .promo-inline__de,
+[data-theme="dark"] .cmd-item__price.is-promo .promo-inline__de { color: var(--ink-secondary); }
 .cmd-dialog__foot {
   display: flex;
   align-items: center;

@@ -6,6 +6,15 @@
 const WHATSAPP = "5531982926011";
 const PAGE = 48;
 const QUOTE_STORAGE_KEY = "cer_quote_v1";
+const PAYMENT_STORAGE_KEY = "cer_payment_v1";
+const PAYMENT_METHODS = ["credito", "debito", "pix", "dinheiro"];
+const DEFAULT_PAYMENT_METHOD = "credito";
+const PAYMENT_LABELS = {
+  credito: "Cartão de crédito",
+  debito: "Débito",
+  pix: "PIX",
+  dinheiro: "Dinheiro",
+};
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -95,6 +104,20 @@ function persistQuoteMap() {
       plain[code] = qty;
     }
     localStorage.setItem(QUOTE_STORAGE_KEY, JSON.stringify(plain));
+  } catch {}
+}
+
+// Forma de pagamento da "Minha lista" (chave própria; o padrão crédito 1x é omitido).
+function persistPayment() {
+  try {
+    if (paymentMethod === DEFAULT_PAYMENT_METHOD && creditInstallments === 1) {
+      localStorage.removeItem(PAYMENT_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(PAYMENT_STORAGE_KEY, JSON.stringify({
+      method: paymentMethod,
+      installments: creditInstallments,
+    }));
   } catch {}
 }
 
@@ -337,6 +360,174 @@ function productUnitLabel(u) {
   if (!unit) return "";
   return unit.toUpperCase() === "UN" ? "cada" : `/${unit}`;
 }
+
+/* ---------- Forma de pagamento da "Minha lista" (I8) ----------
+   Padrão: cartão de crédito 1x. Crédito e débito usam o preço original em
+   promoção (`d`); PIX e dinheiro usam o preço de promoção (o `p` do ERP). */
+function normalizePaymentMethod(method) {
+  return PAYMENT_METHODS.includes(method) ? method : DEFAULT_PAYMENT_METHOD;
+}
+
+function normalizeInstallments(n) {
+  const v = Math.floor(Number(n));
+  if (!Number.isFinite(v) || v < 1) return 1;
+  return Math.min(INSTALLMENT_MAX, v);
+}
+
+function parsePaymentPref(raw) {
+  try {
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== "object") return { method: DEFAULT_PAYMENT_METHOD, installments: 1 };
+    return {
+      method: normalizePaymentMethod(parsed.method),
+      installments: normalizeInstallments(parsed.installments),
+    };
+  } catch {
+    return { method: DEFAULT_PAYMENT_METHOD, installments: 1 };
+  }
+}
+
+function loadSavedPayment() {
+  try {
+    return parsePaymentPref(localStorage.getItem(PAYMENT_STORAGE_KEY));
+  } catch {
+    return { method: DEFAULT_PAYMENT_METHOD, installments: 1 };
+  }
+}
+
+function paymentUiCopy(method) {
+  const m = normalizePaymentMethod(method);
+  if (m === "pix") {
+    return { method: m, discountPct: "10%", discountLabel: "DESCONTO (10%)", totalLabel: "TOTAL NO PIX", messageTotalLabel: "Total no PIX" };
+  }
+  if (m === "dinheiro") {
+    return { method: m, discountPct: "10%", discountLabel: "DESCONTO (10%)", totalLabel: "TOTAL EM DINHEIRO", messageTotalLabel: "Total em dinheiro" };
+  }
+  if (m === "debito") {
+    return { method: m, discountPct: "5,5%", discountLabel: "DESCONTO (5,5%)", totalLabel: "TOTAL NO DÉBITO", messageTotalLabel: "Total no débito" };
+  }
+  return { method: m, discountPct: null, discountLabel: null, totalLabel: "SUBTOTAL DE PRATELEIRA", messageTotalLabel: "Total" };
+}
+
+function priceToCents(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
+}
+
+function fullPriceCents(p) {
+  const promo = promoInfo(p);
+  return promo.de ? priceToCents(promo.de) : priceToCents(p && p.p);
+}
+
+function maxInstallmentsFor(totalCents) {
+  const n = Math.min(INSTALLMENT_MAX, Math.floor(Math.max(0, totalCents) / (INSTALLMENT_MIN_VALUE * 100)));
+  return n >= 2 ? n : 1;
+}
+
+function installmentValue(totalCents, n) {
+  const k = Math.max(1, Math.floor(Number(n)) || 1);
+  return Math.round(Math.max(0, totalCents) / k) / 100;
+}
+
+// Totais da "Minha lista" por forma de pagamento (aritmética inteira em
+// centavos; desconto arredondado ao múltiplo de R$ 0,10, meio sobe, como o Pix
+// dos cards):
+// - crédito: subtotal cheio; parcelas 1x..min(10, floor(subtotal/5));
+// - PIX/dinheiro: 10% sobre o subtotal dos itens normais + (d - p) dos promos;
+// - débito: 5,5% sobre o subtotal cheio (promo entra por `d`).
+function listTotals(entries, method = DEFAULT_PAYMENT_METHOD, installments = 1) {
+  const m = normalizePaymentMethod(method);
+  const list = Array.isArray(entries) ? entries : [];
+  let count = 0;
+  let units = 0;
+  let subtotalCents = 0;
+  let normalCents = 0;
+  let promoDiscountCents = 0;
+  for (const entry of list) {
+    const product = entry && entry.product;
+    const qty = Math.floor(Number(entry && entry.qty));
+    if (!product || !Number.isFinite(qty) || qty <= 0) continue;
+    count += 1;
+    units += qty;
+    const promo = promoInfo(product);
+    const pCents = priceToCents(product.p);
+    const fullCents = fullPriceCents(product);
+    subtotalCents += qty * fullCents;
+    if (m === "pix" || m === "dinheiro") {
+      if (promo.isPromo) {
+        if (promo.de) promoDiscountCents += qty * Math.max(0, fullCents - pCents);
+      } else {
+        normalCents += qty * pCents;
+      }
+    }
+  }
+  let discountCents = 0;
+  if (m === "pix" || m === "dinheiro") {
+    discountCents = Math.floor((normalCents + 50) / 100) * 10 + promoDiscountCents;
+  } else if (m === "debito") {
+    discountCents = Math.floor((subtotalCents * 55 + 5000) / 10000) * 10;
+  }
+  const totalCents = Math.max(0, subtotalCents - discountCents);
+  const maxInstallments = m === "credito" ? maxInstallmentsFor(totalCents) : 1;
+  const effectiveInstallments = m === "credito" ? Math.min(normalizeInstallments(installments), maxInstallments) : 1;
+  const copy = paymentUiCopy(m);
+  return {
+    method: m,
+    count,
+    units,
+    subtotalCents,
+    discountCents,
+    totalCents,
+    subtotal: subtotalCents / 100,
+    discount: discountCents / 100,
+    total: totalCents / 100,
+    discountPct: copy.discountPct,
+    discountLabel: copy.discountLabel,
+    totalLabel: copy.totalLabel,
+    messageTotalLabel: copy.messageTotalLabel,
+    maxInstallments,
+    installments: effectiveInstallments,
+    installmentValue: m === "credito" ? installmentValue(totalCents, effectiveInstallments) : null,
+  };
+}
+
+// Mensagem do WhatsApp refletindo a forma de pagamento escolhida.
+function buildQuoteMessage(entries, method = DEFAULT_PAYMENT_METHOD, installments = 1) {
+  const list = Array.isArray(entries) ? entries : [];
+  const totals = listTotals(list, method, installments);
+  const lines = [];
+  for (const entry of list) {
+    const product = entry && entry.product;
+    const qty = Math.floor(Number(entry && entry.qty));
+    if (!product || !Number.isFinite(qty) || qty <= 0) continue;
+    lines.push(`• ${qty}x ${product.n} (cód. ${product.c}) — ${brl.format(fullPrice(product))}/${product.u}`);
+  }
+  const pay = totals.method === "credito"
+    ? `Pagamento: ${PAYMENT_LABELS.credito} — ${totals.installments}x de ${brl.format(totals.installmentValue)} sem juros`
+    : `Pagamento: ${PAYMENT_LABELS[totals.method]}`;
+  const parts = [pay, `Subtotal: ${brl.format(totals.subtotal)}`];
+  if (totals.discountCents > 0) {
+    parts.push(`Desconto (${totals.discountPct}): −${brl.format(totals.discount)}`);
+  }
+  parts.push(`${totals.messageTotalLabel}: ${brl.format(totals.total)}`);
+  return `Olá! Montei minha lista no site da CeR Casa e Reforma:\n\n${lines.join("\n")}\n\n${parts.join("\n")}\nPodem confirmar a separação no balcão?`;
+}
+
+// Preço compacto para hero/bench, mini-spec do setor, preview da busca e
+// paleta de comandos: item em promoção mostra "de R$ d" riscado + valor do Pix
+// em vermelho; item normal mantém o texto de sempre.
+function buildInlinePriceHtml(p, withSlashUnit = false) {
+  const promo = promoInfo(p);
+  const unit = withSlashUnit ? `/${escapeHtml(p && p.u)}` : "";
+  if (!promo.isPromo) return `${brl.format(p.p)}${unit}`;
+  const de = promo.de ? `<small class="promo-inline__de">de ${brl.format(promo.de)}</small>` : "";
+  return `${de}<b class="promo-inline__now">${brl.format(pixPrice(p))}${unit}</b>`;
+}
+
+// Forma de pagamento persistida (cer_payment_v1; padrão crédito 1x).
+const savedPayment = loadSavedPayment();
+let paymentMethod = savedPayment.method;
+let creditInstallments = savedPayment.installments;
 
 /* ==========================================================================
    2. BESPOKE CAD ORTHOGRAPHIC SCHEMATICS FOR CORRIDORS
@@ -977,12 +1168,13 @@ function renderHeroBench() {
 
   box.innerHTML = picked.map((p) => {
     const parsed = parseProductDisplay(p);
+    const promo = promoInfo(p);
     const qtyIn = quote.get(p.c)?.qty || 0;
     return `
       <div class="bench-item" data-bench-row="${escapeHtml(p.c)}">
         <span class="bench-item__code tabular">#${escapeHtml(p.c)}</span>
         <span class="bench-item__name">${escapeHtml(parsed.title)}</span>
-        <span class="bench-item__price tabular">${brl.format(p.p)}/${escapeHtml(p.u)}</span>
+        <span class="bench-item__price tabular${promo.isPromo ? " is-promo" : ""}">${buildInlinePriceHtml(p, true)}</span>
         <button class="bench-item__add tabular ${qtyIn > 0 ? "is-in" : ""}" type="button" data-bench-add="${escapeHtml(p.c)}" title="Adicionar +1 à minha lista">
           ${qtyIn > 0 ? `${qtyIn}×` : "+1"}
         </button>
@@ -1349,16 +1541,19 @@ function patchSkuRow(code) {
    ========================================================================== */
 function buildSlipItemMarkup(product, qty) {
   const parsed = parseProductDisplay(product);
+  // Linhas da lista sempre no preço cheio/original (promoção usa `d`); os
+  // descontos por forma de pagamento aparecem no bloco de totais.
+  const unitFull = fullPrice(product);
   return `
     <div class="slip-row-inner">
       <div class="slip-item">
         <div class="slip-item__top">
           <span class="slip-item__qty">${qty}×</span>
           <span class="slip-item__name">${escapeHtml(parsed.title)}</span>
-          <span class="slip-item__sub">${brl.format(product.p * qty)}</span>
+          <span class="slip-item__sub">${brl.format(unitFull * qty)}</span>
         </div>
         <div class="slip-item__bottom">
-          <span class="slip-item__unit">#${escapeHtml(product.c)} · ${brl.format(product.p)}/${escapeHtml(product.u)}</span>
+          <span class="slip-item__unit">#${escapeHtml(product.c)} · ${brl.format(unitFull)}/${escapeHtml(product.u)}</span>
           <div class="slip-item__stepper">
             <button type="button" data-act="dec" aria-label="Diminuir">−</button>
             <button type="button" data-act="inc" aria-label="Aumentar">+</button>
@@ -1411,20 +1606,54 @@ function syncSlipContainer(containerEl) {
       const qEl = $(".slip-item__qty", wrap);
       const sEl = $(".slip-item__sub", wrap);
       if (qEl) qEl.textContent = `${qty}×`;
-      if (sEl) sEl.textContent = brl.format(product.p * qty);
+      if (sEl) sEl.textContent = brl.format(fullPrice(product) * qty);
     }
   }
 }
 
 let prevTotalValue = 0;
 
+// Reflete a forma de pagamento/parcelas e o bloco de totais no painel lateral e
+// no drawer (radios nativos, linhas [data-total-row] e selects de parcelas).
+function syncQuotePaymentUI(totals) {
+  // Lista vazia: rótulos neutros (SUBTOTAL DE PRATELEIRA), mas os rádios
+  // continuam refletindo o método salvo (totals.method), não o padrão.
+  const empty = totals.units === 0;
+  const viewMethod = empty ? DEFAULT_PAYMENT_METHOD : totals.method;
+  const copy = paymentUiCopy(viewMethod);
+  const showBreakdown = viewMethod !== "credito";
+  const showDiscount = showBreakdown && totals.discountCents > 0;
+
+  $$("input[data-pay-method]").forEach((el) => {
+    el.checked = el.value === totals.method;
+  });
+  $$('[data-total-row="subtotal"]').forEach((el) => { el.hidden = !showBreakdown; });
+  $$('[data-total-row="discount"]').forEach((el) => { el.hidden = !showDiscount; });
+  $$("[data-total-subtotal]").forEach((el) => { el.textContent = brl.format(totals.subtotal); });
+  $$("[data-total-discount]").forEach((el) => { el.textContent = `−${brl.format(totals.discount)}`; });
+  $$("[data-discount-label]").forEach((el) => { el.textContent = copy.discountLabel || "DESCONTO"; });
+  $$("[data-total-label]").forEach((el) => { el.textContent = copy.totalLabel; });
+
+  const showInst = !empty && viewMethod === "credito" && totals.maxInstallments >= 2;
+  $$("[data-inst-wrap]").forEach((el) => { el.hidden = !showInst; });
+  $$("[data-inst-select]").forEach((el) => {
+    if (!showInst) return;
+    const sig = `${totals.totalCents}:${totals.maxInstallments}`;
+    if (el.dataset.instSig !== sig) {
+      let opts = "";
+      for (let n = 1; n <= totals.maxInstallments; n++) {
+        opts += `<option value="${n}">${n}x de ${brl.format(installmentValue(totals.totalCents, n))} sem juros</option>`;
+      }
+      el.innerHTML = opts;
+      el.dataset.instSig = sig;
+    }
+    el.value = String(totals.installments);
+  });
+}
+
 function updateQuoteUI(animateTotal = false) {
-  let totalUnits = 0;
-  let totalValue = 0;
-  for (const { product, qty } of quote.values()) {
-    totalUnits += qty;
-    totalValue += product.p * qty;
-  }
+  const totals = listTotals([...quote.values()], paymentMethod, creditInstallments);
+  const totalUnits = totals.units;
 
   persistQuoteMap();
 
@@ -1446,10 +1675,12 @@ function updateQuoteUI(animateTotal = false) {
   const pill = $("#comandaCountPill");
   if (pill) pill.textContent = `${quote.size} ${quote.size === 1 ? "item" : "itens"}`;
 
-  const fmtTotal = brl.format(totalValue);
+  syncQuotePaymentUI(totals);
+
+  const fmtTotal = brl.format(totals.total);
   const comandaTotal = $("#comandaTotal");
   if (comandaTotal) {
-    if (animateTotal && Math.abs(totalValue - prevTotalValue) > 0.001) {
+    if (animateTotal && Math.abs(totals.total - prevTotalValue) > 0.001) {
       runManagedSwap("comandaTotal", comandaTotal, "is-morphing", 85, () => {
         comandaTotal.textContent = fmtTotal;
       });
@@ -1457,7 +1688,7 @@ function updateQuoteUI(animateTotal = false) {
       comandaTotal.textContent = fmtTotal;
     }
   }
-  prevTotalValue = totalValue;
+  prevTotalValue = totals.total;
 
   const drawerTotal = $("#drawerTotal");
   if (drawerTotal) drawerTotal.textContent = fmtTotal;
@@ -1717,11 +1948,14 @@ function initDirectorySpecimen(stats, featured) {
     if (specStock) specStock.textContent = `${pct}% PRONTA ENTREGA`;
     if (specCad) specCad.innerHTML = getSectorCadSvg(cat);
     if (specItems) {
-      specItems.innerHTML = st.topItems.map((p) => `
+      specItems.innerHTML = st.topItems.map((p) => {
+        const promo = promoInfo(p);
+        return `
         <div class="spec-mini-row">
           <span>${escapeHtml(parseProductDisplay(p).title)}</span>
-          <strong class="tabular">${brl.format(p.p)}</strong>
-        </div>`).join("");
+          <strong class="tabular${promo.isPromo ? " is-promo" : ""}">${buildInlinePriceHtml(p)}</strong>
+        </div>`;
+      }).join("");
     }
   }
 
@@ -1903,6 +2137,7 @@ function renderHeroPreview(raw) {
 
   pop.innerHTML = matches.map((p) => {
     const parsed = parseProductDisplay(p);
+    const promo = promoInfo(p);
     return `
       <div class="pop-row" role="option" data-code="${escapeHtml(p.c)}">
         <div class="pop-row__main">
@@ -1913,7 +2148,7 @@ function renderHeroPreview(raw) {
           </div>
         </div>
         <div class="pop-row__right">
-          <span class="pop-row__price tabular">${brl.format(p.p)}</span>
+          <span class="pop-row__price tabular${promo.isPromo ? " is-promo" : ""}">${buildInlinePriceHtml(p)}</span>
           <button class="pop-row__add" type="button" data-pop-add="${escapeHtml(p.c)}" title="Adicionar +1 à minha lista">+1</button>
         </div>
       </div>`;
@@ -1964,6 +2199,7 @@ function renderCmdList(rawQuery) {
 
   box.innerHTML = list.map((p, i) => {
     const parsed = parseProductDisplay(p);
+    const promo = promoInfo(p);
     return `
       <div class="cmd-item ${i === 0 ? "is-selected" : ""}" role="option" data-code="${escapeHtml(p.c)}">
         <div class="cmd-item__left">
@@ -1971,7 +2207,7 @@ function renderCmdList(rawQuery) {
           <div class="cmd-item__meta">#${highlightText(p.c, q)} · ${escapeHtml(p.g)} · ${p.s ? "PRONTA ENTREGA" : "SOB CONSULTA"}</div>
         </div>
         <div class="cmd-item__right">
-          <span class="cmd-item__price">${brl.format(p.p)}</span>
+          <span class="cmd-item__price${promo.isPromo ? " is-promo" : ""}">${buildInlinePriceHtml(p)}</span>
         </div>
       </div>`;
   }).join("");
@@ -2109,12 +2345,7 @@ function initSpringMagnetic() {
    ========================================================================== */
 function sendQuoteWhatsApp(btn) {
   if (!quote.size) return;
-  let total = 0;
-  const lines = [...quote.values()].map(({ product, qty }) => {
-    total += product.p * qty;
-    return `• ${qty}x ${product.n} (cód. ${product.c}) — ${brl.format(product.p)}/${product.u}`;
-  });
-  const text = `Olá! Montei minha lista no site da CeR Casa e Reforma:\n\n${lines.join("\n")}\n\nTotal estimado: ${brl.format(total)}\nPodem confirmar a separação no balcão?`;
+  const text = buildQuoteMessage([...quote.values()], paymentMethod, creditInstallments);
   const url = waLink(text);
 
   if (btn && !reducedMotion()) {
@@ -2430,6 +2661,25 @@ function wireInteractions() {
 
   $("#comandaSend")?.addEventListener("click", (e) => sendQuoteWhatsApp(e.currentTarget));
   $("#quoteSend")?.addEventListener("click", (e) => sendQuoteWhatsApp(e.currentTarget));
+
+  // Forma de pagamento e parcelamento da "Minha lista" (painel lateral e drawer).
+  document.addEventListener("change", (e) => {
+    const target = e.target;
+    if (!target || !target.closest) return;
+    const methodEl = target.closest("input[data-pay-method]");
+    if (methodEl) {
+      paymentMethod = normalizePaymentMethod(methodEl.value);
+      persistPayment();
+      updateQuoteUI(true);
+      return;
+    }
+    const instEl = target.closest("select[data-inst-select]");
+    if (instEl) {
+      creditInstallments = normalizeInstallments(instEl.value);
+      persistPayment();
+      updateQuoteUI(true);
+    }
+  });
 
   $("#openDrawer")?.addEventListener("click", openDrawer);
   $("#openDrawerDock")?.addEventListener("click", openDrawer);
