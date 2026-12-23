@@ -188,4 +188,14 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
   `success`). Fora do escopo (inalterado): "Minha lista" (total/linhas), bench,
   `spec-mini-row`, `pop-row__price` e `cmd-item__price` seguem exibindo `p`
   (R$ 33,90 no `0649`).
+- **Promoção sempre no Pix (23/12/2026, `bef9247`)**: em item com "PROMOÇÃO" no
+  nome, "de R$ 37,90" riscado, preço principal em vermelho = valor do Pix
+  (R$ 33,90) com a marca "no Pix", sem linha Pix separada e sem selo `−10%`,
+  parcelas sobre o preço original (até 7x de R$ 5,41 sem juros) e faixa
+  `OFERTA −11%`; promoção sem `d` válido fica com o preço `p` no Pix, sem "de" e
+  sem linha Pix. Itens normais inalterados (`0647` R$ 8,10 → Pix R$ 7,30 com selo
+  `−10%`; 55 itens baratos seguem sem linha Pix). Tokens `styles.css?v=095306ec` e
+  `app.js?v=f91caad3` (`assets/balcao.jpg?v=7a5e32f3`). Validado em produção:
+  Pages run `51424503362` `success`, `prod_check.py` OK (15 checks) e
+  `prod_validate.py` **24/24 PASS**.
 - Nada mais é necessário para o sync de produção.
