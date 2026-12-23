@@ -146,4 +146,19 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
   em ≤1120px/≤1020px (sem overflow horizontal em 981–1100px) e telemetria mobile
   ≤680px legível em 360–390px. Validado em produção: 0 erros de rede/console e
   auditoria de texto visível sem termos proibidos.
+- **Cards do catálogo + oferta do ERP (23/12/2026, `6b79787`)**: linhas `.sku-row`
+  substituídas por cards `.sku-card` em grade (foto 4:3 com `srcset` 160/1000 ou
+  tile do setor, faixa vermelha `OFERTA` + `−N%` só quando o nome do ERP contém
+  "PROMOÇÃO" e há `d` = preço regular anterior, "de R$ …" riscado, preço "cada",
+  Pix −10%, parcelas até 10x sem juros com mín. R$ 5, botão "Adicionar à minha
+  lista" → stepper, modal com oferta/Pix/parcelas/unidade). `sync_erp.py` grava
+  `d` (`{c,n,u,p,s,g[,f][,d]}`), `tools\check.mjs` valida o schema (check #14) e o
+  seed `0649: d=37.9` foi aplicado no catálogo de `origin/main`. Em 15:30 o bot
+  rodou com o sync novo e preservou `d=37.9`. Tokens `styles.css?v=84990049` e
+  `app.js?v=ba13455c`.
+- **Hotfix das fotos dos cards (23/12/2026, `1970f2a`)**: a `<img>` dentro do
+  botão `display:grid` assumia a altura intrínseca da foto e estourava a mídia
+  4:3 (cortada pelo `overflow:hidden`); troca para `display:block` +
+  `object-position:center`, mantendo `object-fit:contain`. Validado em produção
+  (1440/390, light/dark): 23/23 checagens Playwright.
 - Nada mais é necessário para o sync de produção.
