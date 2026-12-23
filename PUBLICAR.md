@@ -163,4 +163,12 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
   4:3 (cortada pelo `overflow:hidden`); troca para `display:block` +
   `object-position:center`, mantendo `object-fit:contain`. Validado em produção
   (1440/390, light/dark): 23/23 checagens Playwright.
+- **Pix arredondado (23/12/2026, `afcd347`)**: o valor do Pix (10% off) é
+  arredondado para o múltiplo de R$ 0,10 mais próximo (meio sobe; aritmética
+  inteira em centavos; ex.: 33,90 → 30,50; 8,10 → 7,30; 1,50 → 1,40;
+  26,55 → 23,90) e a linha Pix é omitida quando o valor arredondado não fica
+  abaixo do preço cheio (55 itens de R$ 0,20–0,50; ex.: `0019` → sem linha Pix).
+  Card e modal usam a mesma regra (`pixPrice`/`pixInfo`). Token
+  `app.js?v=0425adb8`. Validado em produção: `prod_check.py` OK e
+  `prod_validate.py` 24/24 PASS (0649 Pix R$ 30,50; 0647 R$ 7,30; 0019 sem Pix).
 - Nada mais é necessário para o sync de produção.

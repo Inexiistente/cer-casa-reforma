@@ -32,3 +32,9 @@
 - [x] Comparação com REF-001 registrada em `divergence-matrix.md` / `iteration-log.md` (limitação: screenshot original não está em disco).
 - [x] `verifier` PASS; `critic-alt` sem P0; P1/P2/P3 procedentes aplicados e P2 de `sizes` refutado com medição real.
 - [x] Deploy somente com OK explícito do usuário (fora deste checklist até autorização).
+
+## I5 — Pix arredondado (23/12/2026, pedido do usuário)
+- [x] `pixPrice(p)` arredonda 10% off para múltiplo de R$ 0,10 mais próximo (meio sobe) em aritmética inteira; `pixInfo(p)` devolve `null` quando `valor >= p.p`.
+- [x] Card e modal omitem `.sku-pix`/`.product-modal__pix` quando não há desconto real (ex.: 0019 R$ 0,40 → sem Pix); 55 itens do catálogo ficam sem linha Pix, 0 ficam acima do preço.
+- [x] Testes atualizados: `test_cards_ui.mjs` 14/14 (novo check `pixInfo`, casos 30,5/7,3/11,3/23,9/1,4/0,4/0,5/2039,9), `test_fotos_ui.mjs` 13/13 (0019 sem Pix; 0647 → 7,30); Playwright local 137/137 PASS; `check.mjs` 14/14; `unittest` 47 OK.
+- [x] Deploy `afcd347` (sobre `9e64c24` do bot): Pages run `51414020299` `success`; `prod_check.py` OK; `prod_validate.py` 24/24 PASS (0649 Pix R$ 30,50, 0647 R$ 7,30, 0019 sem Pix, modal 1440/390).
