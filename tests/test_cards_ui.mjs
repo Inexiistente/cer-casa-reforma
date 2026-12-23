@@ -259,6 +259,12 @@ check("pixPrice: 10% off arredondado para o múltiplo de R$ 0,10 (meio sobe)", (
   assertEqual(call("pixPrice", { ...NORMAL, p: 1.5 }), 1.4, "1.50 -> 1.35 -> 1.40");
   assertEqual(call("pixPrice", { ...NORMAL, p: 0.45 }), 0.4, "0.45 -> 0.405 -> 0.40");
   assertEqual(call("pixPrice", { ...NORMAL, p: 0.5 }), 0.5, "0.50 -> 0.45 -> 0.50");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 0.29 }), 0.3, "0.29 -> 0.261 -> 0.30");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 0.57 }), 0.5, "0.57 -> 0.513 -> 0.50");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 0.35 }), 0.3, "0.35 -> 0.315 -> 0.30");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 1.15 }), 1.0, "1.15 -> 1.035 -> 1.00");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 4.05 }), 3.6, "4.05 -> 3.645 -> 3.60");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 10.05 }), 9.0, "10.05 -> 9.045 -> 9.00");
   return "";
 });
 
@@ -271,6 +277,9 @@ check("pixInfo devolve null quando o valor arredondado não fica abaixo do preç
   }
   assertEqual(call("pixInfo", { ...NORMAL, p: 0.39 }), null, "0.39 arredonda para 0.40 (acima)");
   assertEqual(call("pixInfo", { ...NORMAL, p: 0.45 }), { value: 0.4 }, "0.45 ainda tem desconto");
+  assertEqual(call("pixInfo", { ...NORMAL, p: 0 }), null, "preco 0 nao quebra");
+  assertEqual(call("pixInfo", { ...NORMAL, p: -5 }), null, "preco negativo nao quebra");
+  assertEqual(call("pixInfo", {}), null, "p ausente nao quebra");
   return "";
 });
 
