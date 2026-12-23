@@ -1193,7 +1193,7 @@ function renderCatalog(withContextSettle = false) {
 
   const rc = $("#resultCount");
   if (rc) {
-    rc.textContent = `${list.length.toLocaleString("pt-BR")} ${list.length === 1 ? "ITEM NO FILTRO" : "ITENS ENCONTRADOS"}`;
+    rc.textContent = `${list.length.toLocaleString("pt-BR")} ${list.length === 1 ? "ITEM ENCONTRADO" : "ITENS ENCONTRADOS"}`;
   }
   const shownCount = Math.min(state.shown, list.length);
   const remaining = Math.max(0, list.length - shownCount);
