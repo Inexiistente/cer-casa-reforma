@@ -112,18 +112,21 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
 - **Fotos:** o sync lê o campo `arquivo` do datatable, extrai a foto real
   (`data:image/...;base64,...`), grava `f` no item e gera
   `assets/produtos/<f>-t.webp` (160px) e `<f>.webp` (até 1000px) com Pillow.
-  A primeira execução após publicar gera todas as fotos (~2.222 WebPs, ~18,5 MB;
-  leva alguns minutos dentro do timeout de 10 min do workflow); as seguintes só
+  A primeira execução após publicar gera todas as fotos (~2.222 WebPs, ~17,7 MB;
+  levou ~1,5 min dentro do timeout de 10 min do workflow); as seguintes só
   processam fotos novas/alteradas e removem órfãos. O download das fotos não
   depende de URL pública — vem embutido em base64 no próprio datatable.
 
-## Estado da produção (verificado em 22/12/2026)
+## Estado da produção (verificado em 23/12/2026)
 
 - Repositório `Inexiistente/cer-casa-reforma` (público) com secrets `ERP_URL`,
   `ERP_EMPRESA`, `ERP_USER`, `ERP_PASS` configurados.
 - Workflow **Sincronizar Catálogo ERP (CentauroCloud)** executando com sucesso
-  (agendado + manual), commitando o catálogo atualizado como `CeR ERP Bot`.
+  (agendado + manual), commitando catálogo e `assets/produtos/` como `CeR ERP Bot`.
 - GitHub Pages `built` em `https://cercasaereforma.com.br/` com HTTPS forçado.
-- Nada mais é necessário para o sync de produção; este repositório local contém as
-  correções de classificação ("Diversos"), cache-busting automático, testes e
-  documentação para serem publicadas quando o responsável autorizar o push.
+- Publicado em 23/12/2026 (`691f30c`): busca por nome, reclassificação,
+  cache-busting e **fotos de produtos** (miniatura na lista + modal com foto maior
+  e fallback de tile do setor). 1º sync com fotos (`ef3ba87`): 1846/3004 itens com
+  `f` (1111 hashes únicos), 2222 WebPs em `assets/produtos/`, 0 falhas; o sync
+  seguinte reaproveitou todos (0 gerados, sem novo commit).
+- Nada mais é necessário para o sync de produção.
