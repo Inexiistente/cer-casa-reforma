@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CeR Casa e Reforma — Soluções construtivas pra sua obra</title>
-<meta name="description" content="Loja de materiais de construção em Nazaré, Belo Horizonte. Cimento, hidráulica, elétrica, tintas, pisos e ferramentas com preços reais sincronizados do ERP. Rua Bezerra de Menezes, 72.">
+<meta name="description" content="Loja de materiais de construção em Nazaré, Belo Horizonte. Cimento, hidráulica, elétrica, tintas, pisos e ferramentas com preços e estoque atualizados. Rua Bezerra de Menezes, 72.">
 <link rel="canonical" href="https://cercasaereforma.com.br/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
@@ -32,7 +32,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=99ba741e">
+<link rel="stylesheet" href="styles.css?v=7d69fdf9">
 </head>
 <body>
 <div class="grain-layer" aria-hidden="true"></div>
@@ -52,8 +52,8 @@
     <div class="telemetry-bar__right">
       <div class="erp-badge" id="erpSyncPill" hidden>
         <span class="erp-badge__dot" id="erpSyncDot"></span>
-        <span class="mono tabular" id="erpSyncText">ERP SINCRONIZADO</span>
-        <button class="erp-badge__refresh" id="erpRefreshBtn" type="button" title="Sincronizar ERP agora" aria-label="Sincronizar catálogo do ERP">↻</button>
+        <span class="mono tabular" id="erpSyncText">PREÇOS E ESTOQUE ATUALIZADOS</span>
+        <button class="erp-badge__refresh" id="erpRefreshBtn" type="button" title="Atualizar preços e estoque agora" aria-label="Atualizar preços e estoque">↻</button>
       </div>
       <span class="live-status">
         <span class="status-dot" id="statusDot"></span>
@@ -78,8 +78,8 @@
 
     <nav class="primary-nav" id="mainNav" aria-label="Navegação principal">
       <span class="primary-nav__line" id="navIndicator" aria-hidden="true"></span>
-      <a href="#departamentos"><span class="mono nav-idx">01</span>Corredores</a>
-      <a href="#calculadora"><span class="mono nav-idx">02</span>Dimensionador</a>
+      <a href="#departamentos"><span class="mono nav-idx">01</span>Setores</a>
+      <a href="#calculadora"><span class="mono nav-idx">02</span>Calculadora</a>
       <a href="#catalogo"><span class="mono nav-idx">03</span>Catálogo</a>
       <a href="#loja"><span class="mono nav-idx">04</span>A Loja</a>
       <a href="#contato"><span class="mono nav-idx">05</span>Mapa</a>
@@ -99,9 +99,9 @@
         <kbd>⌘K</kbd>
       </button>
 
-      <button class="slip-trigger" id="openDrawer" type="button" aria-label="Abrir comanda de orçamento">
+      <button class="slip-trigger" id="openDrawer" type="button" aria-label="Abrir minha lista">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
-        <span class="slip-trigger__label">Comanda</span>
+        <span class="slip-trigger__label">Minha lista</span>
         <span class="slip-trigger__count tabular" id="headerBadge" hidden>0</span>
       </button>
 
@@ -124,7 +124,7 @@
     <div class="wrap">
       <!-- Meta-faixa superior do Masthead -->
       <div class="hero-masthead__meta hero-choreo hero-choreo--decor">
-        <span class="mono">CATÁLOGO DE BALCÃO · ESTOQUE SINCRONIZADO DO ERP</span>
+        <span class="mono">CATÁLOGO DE BALCÃO · PREÇOS E ESTOQUE ATUALIZADOS</span>
         <span class="mono tabular" id="todayHours">HOJE 08:00 – 18:00 · DOM A DOM</span>
       </div>
 
@@ -138,7 +138,7 @@
       <div class="hero-bar hero-choreo hero-choreo--support-1">
         <div class="hero-bar__search-col">
           <p class="hero-bar__lead">
-            Preços reais de prateleira no bairro Nazaré, Belo Horizonte. Pesquise por bitola, marca ou código, monte sua ordem de retirada e envie direto pro WhatsApp.
+            Preços reais de prateleira no bairro Nazaré, Belo Horizonte. Pesquise por bitola, marca ou código, monte sua lista e envie direto pro WhatsApp.
           </p>
 
           <div class="hero-console">
@@ -162,7 +162,7 @@
                 <button type="button" data-q="broca">Ferramentas</button>
               </div>
               <a class="hero-calc-cta mono" href="#calculadora">
-                <span>Dimensionar m²</span>
+                <span>Calcular m²</span>
                 <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
               </a>
             </div>
@@ -171,11 +171,11 @@
 
         <dl class="hero-stats">
           <div class="hero-stats__row">
-            <dt class="mono">SKUS EM ESTOQUE</dt>
+            <dt class="mono">PRODUTOS EM ESTOQUE</dt>
             <dd class="tabular" id="countFact">2.950</dd>
           </div>
           <div class="hero-stats__row">
-            <dt class="mono">CORREDORES TÉCNICOS</dt>
+            <dt class="mono">SETORES</dt>
             <dd class="tabular" id="deptCountFact">14</dd>
           </div>
           <div class="hero-stats__row">
@@ -202,7 +202,7 @@
         </div>
 
         <!-- Fita Ao Vivo do Estoque (Prova de Utilidade nos primeiros segundos) -->
-        <div class="hero-live-strip" aria-label="Amostra de etiquetas reais do ERP">
+        <div class="hero-live-strip" aria-label="Amostra de etiquetas reais da loja">
           <div class="hero-live-strip__label">
             <span class="live-dot" aria-hidden="true"></span>
             <span class="mono">BALCÃO AO VIVO</span>
@@ -254,11 +254,11 @@
     <div class="wrap">
       <header class="editorial-head">
         <div class="editorial-head__left">
-          <span class="mono editorial-kicker">01 / DIRETÓRIO DE CORREDORES</span>
+          <span class="mono editorial-kicker">01 / DIRETÓRIO DE SETORES</span>
           <h2>Explore a loja como <em class="serif-accent">uma planta aberta.</em></h2>
         </div>
         <div class="editorial-head__right">
-          <p>Passe o cursor sobre qualquer corredor para inspecionar o desenho técnico e as etiquetas reais de giro rápido. Clique para filtrar o catálogo instantaneamente.</p>
+          <p>Passe o cursor sobre qualquer setor para inspecionar o desenho técnico e as etiquetas reais de giro rápido. Clique para filtrar o catálogo instantaneamente.</p>
           <span class="mono tabular editorial-stat" id="stockRatioMeta">CARREGANDO ÍNDICE…</span>
         </div>
       </header>
@@ -271,7 +271,7 @@
         <!-- Prancha CAD Flutuante Spring-Interpolated (Fine Pointer Desktop) -->
         <aside class="floating-specimen" id="floatingSpecimen" aria-hidden="true">
           <div class="floating-specimen__top">
-            <span class="mono" id="specCode">CORREDOR C-01</span>
+            <span class="mono" id="specCode">SETOR C-01</span>
             <span class="mono tabular" id="specStock">94% PRONTA ENTREGA</span>
           </div>
           <div class="floating-specimen__cad" id="specCad"></div>
@@ -281,7 +281,7 @@
 
       <!-- Demais Corredores em Matriz Compacta -->
       <div class="directory-secondary">
-        <span class="mono directory-secondary__label">OUTROS CORREDORES &amp; APOIO DE OBRA</span>
+        <span class="mono directory-secondary__label">OUTROS SETORES &amp; APOIO DE OBRA</span>
         <div class="sector-strip" id="deptIndex" aria-label="Demais setores da loja"></div>
       </div>
     </div>
@@ -294,7 +294,7 @@
     <div class="wrap">
       <header class="editorial-head editorial-head--dark">
         <div class="editorial-head__left">
-          <span class="mono editorial-kicker">02 / INSTRUMENTO DE DIMENSIONAMENTO</span>
+          <span class="mono editorial-kicker">02 / CALCULADORA DE MATERIAIS</span>
           <h2>Calcule a metragem. <em class="serif-accent">Sem sobra, sem falta.</em></h2>
         </div>
         <div class="editorial-head__right">
@@ -383,11 +383,11 @@
 
           <div class="calc-output" id="calcResult"></div>
 
-          <div class="calc-recipe" id="calcRecipeList" aria-label="Insumos reais selecionados"></div>
+          <div class="calc-recipe" id="calcRecipeList" aria-label="Materiais selecionados"></div>
 
           <div class="calc-actions">
             <button class="btn btn--amber btn--full btn--lg" id="calcAddKitBtn" type="button">
-              + Lançar insumos na comanda
+              + Adicionar materiais à minha lista
             </button>
             <span class="mono calc-actions__hint tabular" id="calcPricePreview">Calculando itens reais do estoque…</span>
           </div>
@@ -403,7 +403,7 @@
     <div class="wrap wrap--wide">
       <header class="catalog-header">
         <div class="catalog-header__title">
-          <span class="mono editorial-kicker">03 / CATÁLOGO TÉCNICO DE BALCÃO</span>
+          <span class="mono editorial-kicker">03 / CATÁLOGO DE BALCÃO</span>
           <h2>Preços reais, <em class="serif-accent">direto da prateleira.</em></h2>
         </div>
 
@@ -431,8 +431,8 @@
 
       <div class="catalog-workbench">
         <!-- COLUNA 1: ÍNDICE LATERAL DE CORREDORES -->
-        <aside class="sector-sidebar" aria-label="Filtrar por corredor">
-          <div class="sector-sidebar__head mono">CORREDORES</div>
+        <aside class="sector-sidebar" aria-label="Filtrar por setor">
+          <div class="sector-sidebar__head mono">SETORES</div>
           <div class="sector-sidebar__list" id="chips" role="tablist" aria-label="Departamentos"></div>
         </aside>
 
@@ -496,14 +496,14 @@
         </div>
 
         <!-- COLUNA 3: TALÃO DE RETIRADA (CONTRASTE OBSIDIANA) -->
-        <aside class="order-slip" id="comandaPanel" aria-label="Ordem de retirada">
+        <aside class="order-slip" id="comandaPanel" aria-label="Minha lista">
           <div class="order-slip__head">
             <div>
               <div class="order-slip__eyebrow">
-                <span class="mono">ORDEM DE RETIRADA</span>
+                <span class="mono">MINHA LISTA</span>
                 <span class="order-slip__pill tabular" id="comandaCountPill">0 itens</span>
               </div>
-              <h3 class="order-slip__title">Sua lista no balcão</h3>
+              <h3 class="order-slip__title">Minha lista no balcão</h3>
             </div>
             <button class="order-slip__clear mono" id="comandaClear" type="button" hidden>ESVAZIAR</button>
           </div>
@@ -518,7 +518,7 @@
               <strong class="order-slip__total tabular" id="comandaTotal">R$ 0,00</strong>
             </div>
             <button class="btn btn--amber btn--full order-slip__submit" id="comandaSend" type="button" disabled>
-              Enviar ordem no WhatsApp →
+              Enviar minha lista no WhatsApp →
             </button>
             <p class="order-slip__note mono">SALVO AUTOMATICAMENTE · SEPARAÇÃO RÁPIDA</p>
           </div>
@@ -540,7 +540,7 @@
       <div class="store-layout">
         <div class="store-editorial">
           <p class="store-editorial__lead">
-            Atendemos do pedreiro ao engenheiro — da bucha 6mm ao caminhão de reforma. O que você vê nesta tela vem direto do nosso sistema de frente de caixa: você consulta o estoque antes de sair da obra e já retira tudo separado.
+            Atendemos do pedreiro ao engenheiro — da bucha 6mm ao caminhão de reforma. O que você vê nesta tela reflete o preço e o estoque da loja: você consulta antes de sair da obra e já retira tudo separado.
           </p>
 
           <div class="manifesto-grid">
@@ -548,7 +548,7 @@
               <span class="mono tabular manifesto-item__idx">01 / PREÇO</span>
               <div>
                 <h3>Mesmo valor da etiqueta física</h3>
-                <p>Sincronização contínua com o sistema CentauroCloud da loja. Orçamento transparente para fechar lista de material sem surpresa.</p>
+                <p>Preços e estoque atualizados ao longo do dia. Orçamento transparente para fechar sua lista de material sem surpresa.</p>
               </div>
             </article>
             <article class="manifesto-item">
@@ -562,7 +562,7 @@
               <span class="mono tabular manifesto-item__idx">03 / TÉCNICA</span>
               <div>
                 <h3>Especificação conferida no balcão</h3>
-                <p>Dúvida entre registro de pressão ou gaveta, bitola de cabo ou argamassa AC-II vs. AC-III? Nossa equipe confere seu pedido no WhatsApp.</p>
+                <p>Dúvida entre registro de pressão ou gaveta, bitola de cabo ou argamassa AC-II vs. AC-III? Nossa equipe confere sua lista no WhatsApp.</p>
               </div>
             </article>
           </div>
@@ -644,7 +644,7 @@
     </div>
 
     <div class="site-footer__sectors">
-      <span class="mono site-footer__heading">CORREDORES PRINCIPAIS</span>
+      <span class="mono site-footer__heading">SETORES PRINCIPAIS</span>
       <div class="site-footer__chips" id="footSectors"></div>
     </div>
 
@@ -669,25 +669,25 @@
 <div class="mobile-dock" id="quoteDock" aria-hidden="true">
   <div class="mobile-dock__inner">
     <div class="mobile-dock__summary">
-      <strong class="tabular" id="quoteCount">0 unidades na comanda</strong>
+      <strong class="tabular" id="quoteCount">0 unidades na minha lista</strong>
       <span class="mono tabular" id="quoteTotal">R$ 0,00</span>
     </div>
-    <button class="btn btn--amber" id="openDrawerDock" type="button">Ver comanda</button>
+    <button class="btn btn--amber" id="openDrawerDock" type="button">Ver minha lista</button>
   </div>
 </div>
 
 <!-- Sheet / Drawer de Orçamento -->
 <div class="sheet-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
-<aside class="sheet-drawer" id="drawer" aria-label="Comanda de orçamento" aria-hidden="true">
+<aside class="sheet-drawer" id="drawer" aria-label="Minha lista" aria-hidden="true">
   <div class="sheet-drawer__drag-zone" id="drawerHandle" aria-hidden="true">
     <span class="sheet-drawer__pill"></span>
   </div>
   <div class="sheet-drawer__head">
     <div>
-      <span class="mono">ORDEM DE RETIRADA</span>
-      <h3>Seu pedido no balcão</h3>
+      <span class="mono">MINHA LISTA</span>
+      <h3>Minha lista no balcão</h3>
     </div>
-    <button class="sheet-drawer__close" id="closeDrawer" type="button" aria-label="Fechar comanda">×</button>
+    <button class="sheet-drawer__close" id="closeDrawer" type="button" aria-label="Fechar minha lista">×</button>
   </div>
   <div class="sheet-drawer__body" id="drawerBody"></div>
   <div class="sheet-drawer__foot">
@@ -695,8 +695,8 @@
       <span class="mono">SUBTOTAL DE PRATELEIRA</span>
       <strong class="tabular" id="drawerTotal">R$ 0,00</strong>
     </div>
-    <button class="btn btn--amber btn--lg btn--full" id="quoteSend" type="button">Enviar ordem no WhatsApp →</button>
-    <button class="sheet-drawer__clear mono" id="quoteClear" type="button">Esvaziar comanda</button>
+    <button class="btn btn--amber btn--lg btn--full" id="quoteSend" type="button">Enviar minha lista no WhatsApp →</button>
+    <button class="sheet-drawer__clear mono" id="quoteClear" type="button">Esvaziar minha lista</button>
   </div>
 </aside>
 
@@ -711,7 +711,7 @@
     <div class="cmd-dialog__list" id="cmdResults" role="listbox"></div>
     <div class="cmd-dialog__foot mono">
       <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
-      <span><kbd>↵</kbd> adicionar +1 na comanda</span>
+      <span><kbd>↵</kbd> adicionar +1 à minha lista</span>
       <span><kbd>ESC</kbd> fechar</span>
     </div>
   </div>
@@ -721,6 +721,6 @@
 <div class="toast-viewport" id="toastStack" role="status" aria-live="polite"></div>
 
 <script src="produtos.js"></script>
-<script src="app.js?v=f47eb37a"></script>
+<script src="app.js?v=ee4cd2cb"></script>
 </body>
 </html>

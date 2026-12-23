@@ -3233,6 +3233,14 @@ html.product-dialog-open { overflow: hidden; }
   }
 }
 
+@media (max-width: 1120px) {
+  .header-wa { display: none; }
+}
+@media (max-width: 1020px) {
+  .primary-nav { gap: 0.95rem; }
+  .icon-btn__label { display: none; }
+}
+
 @media (max-width: 980px) {
   .primary-nav__line { display: none; }
   .primary-nav {
@@ -3330,8 +3338,11 @@ html.product-dialog-open { overflow: hidden; }
 @media (max-width: 680px) {
   .wrap, .wrap--wide { width: calc(100% - 1.5rem); }
   .telemetry-bar__left { display: none; }
-  .telemetry-bar__right { width: 100%; justify-content: space-between; gap: 0.4rem; }
-  .erp-badge .mono, .live-status .mono { font-size: 0.58rem; white-space: nowrap; }
+  .telemetry-bar__right { width: 100%; justify-content: space-between; gap: 0.3rem; }
+  .erp-badge { min-width: 0; gap: 0.3rem; padding: 0.12rem 0.4rem; }
+  .erp-badge .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.5rem; white-space: nowrap; }
+  .live-status { flex-shrink: 0; gap: 0.3rem; }
+  .live-status .mono { font-size: 0.5rem; white-space: nowrap; }
   .site-header__bar { gap: 0.45rem; height: 60px; }
   .primary-nav { top: 60px; }
   .brand { gap: 0.45rem; min-width: 0; }

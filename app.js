@@ -445,8 +445,8 @@ function buildProductModalHtml(p) {
         ${specsHtml}
         <div class="product-modal__price">${brl.format(p.p)}<small>/${escapeHtml(p.u)}</small></div>
         <div class="product-modal__actions">
-          <button class="q-add q-add--primary" type="button" data-modal-delta="1" title="Adicionar 1 à comanda">+1</button>
-          <button class="q-add" type="button" data-modal-delta="5" title="Adicionar 5 à comanda">+5</button>
+          <button class="q-add q-add--primary" type="button" data-modal-delta="1" title="Adicionar 1 à minha lista">+1</button>
+          <button class="q-add" type="button" data-modal-delta="5" title="Adicionar 5 à minha lista">+5</button>
           <a class="btn btn--amber" href="${escapeHtml(askUrl)}" target="_blank" rel="noopener">Confirmar no WhatsApp ↗</a>
         </div>
       </div>
@@ -856,7 +856,7 @@ function renderHeroBench() {
         <span class="bench-item__code tabular">#${escapeHtml(p.c)}</span>
         <span class="bench-item__name">${escapeHtml(parsed.title)}</span>
         <span class="bench-item__price tabular">${brl.format(p.p)}/${escapeHtml(p.u)}</span>
-        <button class="bench-item__add tabular ${qtyIn > 0 ? "is-in" : ""}" type="button" data-bench-add="${escapeHtml(p.c)}" title="Adicionar +1 na comanda">
+        <button class="bench-item__add tabular ${qtyIn > 0 ? "is-in" : ""}" type="button" data-bench-add="${escapeHtml(p.c)}" title="Adicionar +1 à minha lista">
           ${qtyIn > 0 ? `${qtyIn}×` : "+1"}
         </button>
       </div>`;
@@ -1035,7 +1035,7 @@ function updateCalc() {
   if (recipeBox) {
     if (currentCalcRecipe.length > 0) {
       recipeBox.hidden = false;
-      recipeBox.innerHTML = `<div class="mono calc-recipe__head">INSUMOS REAIS SELECIONADOS NO ERP:</div>` +
+      recipeBox.innerHTML = `<div class="mono calc-recipe__head">MATERIAIS SELECIONADOS:</div>` +
         currentCalcRecipe.map(({ product, qty }) => `
           <div class="calc-recipe__row">
             <span class="calc-recipe__qty tabular">${qty}×</span>
@@ -1053,7 +1053,7 @@ function updateCalc() {
     const countUnits = currentCalcRecipe.reduce((acc, it) => acc + it.qty, 0);
     if (addBtn) {
       addBtn.disabled = false;
-      addBtn.textContent = `+ Lançar insumos na comanda (${brl.format(sum)})`;
+      addBtn.textContent = `+ Adicionar materiais à minha lista (${brl.format(sum)})`;
     }
     if (hint) {
       hint.textContent = `${countUnits} UNIDADES REAIS DO ESTOQUE · PRONTA SEPARAÇÃO`;
@@ -1097,7 +1097,7 @@ function buildSkuControlsHtml(p, qtyIn) {
   if (qtyIn > 0) {
     return `
       ${consultBtn}
-      <div class="step-pill" role="group" aria-label="Quantidade na comanda">
+      <div class="step-pill" role="group" aria-label="Quantidade na minha lista">
         <button class="step-pill__btn" type="button" data-code="${escapeHtml(p.c)}" data-delta="-1" aria-label="Diminuir 1">−</button>
         <span class="step-pill__qty">${qtyIn}</span>
         <button class="step-pill__btn" type="button" data-code="${escapeHtml(p.c)}" data-delta="1" aria-label="Adicionar 1">+</button>
@@ -1251,8 +1251,8 @@ function syncSlipContainer(containerEl) {
     if (leaving.length === 0) {
       containerEl.innerHTML = `
         <div class="slip-empty">
-          <strong>Ordem de retirada vazia</strong>
-          Adicione materiais clicando em <b>+1</b>, <b>+5</b> ou usando os cassetes de kits prontos.
+          <strong>Minha lista está vazia</strong>
+          Adicione materiais clicando em <b>+1</b>, <b>+5</b> ou usando os kits prontos.
         </div>`;
     }
     return;
@@ -1338,7 +1338,7 @@ function updateQuoteUI(animateTotal = false) {
   const quoteTotal = $("#quoteTotal");
   if (quoteTotal) quoteTotal.textContent = fmtTotal;
   const quoteCount = $("#quoteCount");
-  if (quoteCount) quoteCount.textContent = `${totalUnits} ${totalUnits === 1 ? "unidade" : "unidades"} na comanda`;
+  if (quoteCount) quoteCount.textContent = `${totalUnits} ${totalUnits === 1 ? "unidade" : "unidades"} na minha lista`;
 
   const dock = $("#quoteDock");
   if (dock) {
@@ -1473,7 +1473,7 @@ function buildSectorsAndBento() {
           <span class="dir-row__title">${escapeHtml(cat)}</span>
           <span class="dir-row__samples">${escapeHtml(st.samples.slice(0, 3).join(" · "))}</span>
           <span class="dir-row__meta tabular">
-            <strong>${st.count.toLocaleString("pt-BR")} SKUs</strong>
+            <strong>${st.count.toLocaleString("pt-BR")} produtos</strong>
             <span>desde ${minFmt}</span>
           </span>
           <span class="dir-row__arrow" aria-hidden="true">↗</span>
@@ -1587,7 +1587,7 @@ function initDirectorySpecimen(stats, featured) {
     if (!st) return;
 
     const pct = Math.round((st.inStock / st.count) * 100);
-    if (specCode) specCode.textContent = `CORREDOR C-${String(idx + 1).padStart(2, "0")}`;
+    if (specCode) specCode.textContent = `SETOR C-${String(idx + 1).padStart(2, "0")}`;
     if (specStock) specStock.textContent = `${pct}% PRONTA ENTREGA`;
     if (specCad) specCad.innerHTML = getSectorCadSvg(cat);
     if (specItems) {
@@ -1788,7 +1788,7 @@ function renderHeroPreview(raw) {
         </div>
         <div class="pop-row__right">
           <span class="pop-row__price tabular">${brl.format(p.p)}</span>
-          <button class="pop-row__add" type="button" data-pop-add="${escapeHtml(p.c)}" title="Adicionar +1 na comanda">+1</button>
+          <button class="pop-row__add" type="button" data-pop-add="${escapeHtml(p.c)}" title="Adicionar +1 à minha lista">+1</button>
         </div>
       </div>`;
   }).join("");
@@ -1988,7 +1988,7 @@ function sendQuoteWhatsApp(btn) {
     total += product.p * qty;
     return `• ${qty}x ${product.n} (cód. ${product.c}) — ${brl.format(product.p)}/${product.u}`;
   });
-  const text = `Olá! Montei esta ordem de retirada no site da CeR Casa e Reforma:\n\n${lines.join("\n")}\n\nTotal estimado: ${brl.format(total)}\nPodem confirmar a separação no balcão?`;
+  const text = `Olá! Montei minha lista no site da CeR Casa e Reforma:\n\n${lines.join("\n")}\n\nTotal estimado: ${brl.format(total)}\nPodem confirmar a separação no balcão?`;
   const url = waLink(text);
 
   if (btn && !reducedMotion()) {
@@ -2179,7 +2179,7 @@ function wireInteractions() {
       patchSkuRow(product.c);
     }
     updateQuoteUI(true);
-    toast(`Estimativa lançada (${currentCalcRecipe.length} insumos na comanda)`);
+    toast(`Estimativa adicionada à minha lista (${currentCalcRecipe.length} materiais)`);
   });
 
   // Catalog Controls
@@ -2243,7 +2243,7 @@ function wireInteractions() {
       patchSkuRow(product.c);
     }
     updateQuoteUI(true);
-    toast(`Kit adicionado (${items.length} itens na comanda)`);
+    toast(`Kit adicionado (${items.length} itens na minha lista)`);
   });
 
   $("#clearAllBtn")?.addEventListener("click", resetFilters);
@@ -2297,7 +2297,7 @@ function wireInteractions() {
     codes.forEach(patchSkuRow);
     updateQuoteUI(true);
     closeDrawer();
-    toast("Ordem de retirada esvaziada");
+    toast("Minha lista esvaziada");
   }
   $("#comandaClear")?.addEventListener("click", clearAllQuote);
   $("#quoteClear")?.addEventListener("click", clearAllQuote);
@@ -2453,7 +2453,7 @@ async function loadStaticMeta(pill, txt) {
         pill.hidden = false;
         pill.classList.remove("is-syncing");
         pill.classList.add("is-synced");
-        txt.textContent = `ERP · ${meta.atualizado_em}`;
+        txt.textContent = `Atualizado · ${meta.atualizado_em}`;
         const btn = $("#erpRefreshBtn");
         if (btn) btn.hidden = true;
 
@@ -2497,7 +2497,7 @@ async function syncFromERP(force = false) {
     pill.hidden = false;
     pill.classList.remove("is-synced");
     pill.classList.add("is-syncing");
-    txt.textContent = "SINCRONIZANDO ERP…";
+    txt.textContent = "ATUALIZANDO ESTOQUE…";
   }
 
   try {
@@ -2513,9 +2513,9 @@ async function syncFromERP(force = false) {
         const hora = payload.atualizado_em ? payload.atualizado_em.split(" ")[1]?.slice(0, 5) : "agora";
         txt.textContent = payload.origem === "fallback_local"
           ? "CATÁLOGO LOCAL"
-          : `ERP AO VIVO · ${hora}`;
+          : `ATUALIZADO · ${hora}`;
       }
-      if (force) toast(`Estoque sincronizado (${payload.total.toLocaleString("pt-BR")} SKUs)`);
+      if (force) toast(`Preços e estoque atualizados (${payload.total.toLocaleString("pt-BR")} produtos)`);
     }
   } catch {
     await loadStaticMeta(pill, txt);
