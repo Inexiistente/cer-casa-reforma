@@ -129,4 +129,13 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
   e fallback de tile do setor). 1º sync com fotos (`ef3ba87`): 1846/3004 itens com
   `f` (1111 hashes únicos), 2222 WebPs em `assets/produtos/`, 0 falhas; o sync
   seguinte reaproveitou todos (0 gerados, sem novo commit).
+- Passada de copy visível (`57dde6c`, correção `d6f6330`): "Comanda" → "Minha
+  lista", "Corredores" → "Setores" e remoção do jargão interno
+  (ERP/SKU/insumos/Dimensionador/CentauroCloud/"ordem de retirada") sem tocar em
+  IDs/classes/lógica; "Pronta entrega" e "Sob consulta" mantidos; pill dinâmica
+  `Atualizado · <data do sync>` e contador `1 ITEM ENCONTRADO`. Tokens
+  `styles.css?v=7d69fdf9` e `app.js?v=3351ba9b`. Em `styles.css`: header compacto
+  em ≤1120px/≤1020px (sem overflow horizontal em 981–1100px) e telemetria mobile
+  ≤680px legível em 360–390px. Validado em produção: 0 erros de rede/console e
+  auditoria de texto visível sem termos proibidos.
 - Nada mais é necessário para o sync de produção.
