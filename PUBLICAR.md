@@ -117,8 +117,10 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
   processam fotos novas/alteradas e removem órfãos. O download das fotos não
   depende de URL pública — vem embutido em base64 no próprio datatable.
 - **Cards e ofertas:** o catálogo mostra cards (foto, faixa `OFERTA` quando o nome
-  do ERP contém "PROMOÇÃO" e há `d` = preço regular anterior, Pix −10% e parcelas
-  até 10x sem juros com parcela mínima de R$ 5). O `d` é gravado pelo `sync_erp.py`
+  do ERP contém "PROMOÇÃO" e há `d` = preço regular anterior, Pix −10% arredondado
+  para o múltiplo de R$ 0,10 mais próximo — linha Pix omitida quando o valor
+  arredondado não fica abaixo do preço cheio — e parcelas até 10x sem juros com
+  parcela mínima de R$ 5). O `d` é gravado pelo `sync_erp.py`
   a partir do catálogo anterior: itens que entram em promoção no ERP ganham `d` no
   sync seguinte e o perdem quando a palavra sai do nome; `tools\check.mjs` valida o
   schema `{c,n,u,p,s,g[,f][,d]}` (`d > p` e só com "PROMOÇÃO" no nome). Os testes

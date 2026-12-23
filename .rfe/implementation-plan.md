@@ -29,7 +29,7 @@
 - Helpers puros:
   - `isPromoName(nome)` (mesma regra normalizada).
   - `promoInfo(p)` → `{ isPromo, de, pct }` (`de` válido = número > `p`; `pct = Math.round((de − p)/de×100)`, só se ≥ 1).
-  - `pixPrice(p)` → `Math.round(p.p * 0.9 * 100) / 100`.
+  - `pixPrice(p)` → `Math.round(p.p * 0.9 * 100) / 100` (atualizado em 23/12: múltiplo de R$ 0,10 mais próximo, meio sobe, em aritmética inteira — `floor((round(p*100)*9 + 50)/100)/10`; `pixInfo(p)` omite a linha Pix quando `valor >= p.p`).
   - `installmentsInfo(p)` → `{ n, value } | null`, `n = Math.min(10, Math.floor(p.p / 5))`, só `n ≥ 2`, `value = Math.round((p.p / n) * 100) / 100`.
   - `formatUnit(p)` → `"cada"` para UN; `"/" + u` para demais (com escape no markup).
 - `parseProductDisplay`: remover token "PROMOÇÃO" do nome exibido (singular/plural, com/sem acento) antes de formatar; `p.n` intacto para busca.

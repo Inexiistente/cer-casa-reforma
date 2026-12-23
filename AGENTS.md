@@ -145,13 +145,14 @@ cmd /c "start_server.bat"                               # sobe servidor local
   (`<f>.webp` com `srcset` `<f>-t.webp 160w`/`<f>.webp 1000w`, `loading="lazy"`,
   `decoding="async"`), pill de estoque (`Pronta entrega`/`Sob consulta`), faixa
   `OFERTA` (só em promoção), meta `#código` + setor, nome (`.sku-name__btn`, clamp
-  de 2 linhas), preço cheio (`R$ X` + unidade), Pix, parcelas e o controle: botão
+  de 2 linhas), preço cheio (`R$ X` + unidade), Pix (omitido quando o
+  arredondamento não fica abaixo do preço), parcelas e o controle: botão
   "Adicionar à minha lista" (`.sku-add`) que vira stepper `− qty +` (`.step-pill`)
   quando o item está na lista; sem estoque mantém o link de consulta no WhatsApp
   (`.q-consult`). Helpers puros testados em Node/vm: `productPhotoHash/ThumbUrl/
   PhotoUrl`, `buildSkuCardMediaHtml`, `buildSkuPriceHtml`, `buildSkuCardHtml`,
   `buildSkuControlsHtml`, `buildProductModalHtml`, `promoInfo`, `pixPrice`,
-  `installmentsInfo`, `productUnitLabel`. Imagem quebrada é capturada no `#grid`
+  `pixInfo`, `installmentsInfo`, `productUnitLabel`. Imagem quebrada é capturada no `#grid`
   (`error` em `.sku-card__img` → `img.hidden = true` + `.sku-card__media.is-broken`
   revela o tile). No modal, clicar na foto (`.sku-card__photo`) ou no nome abre um
   `<dialog class="product-dialog">` criado dinamicamente com a foto maior
@@ -176,8 +177,14 @@ cmd /c "start_server.bat"                               # sobe servidor local
   `0649` tem `d: 37.9` (aplicado no clone de deploy/ambiente de teste — o
   `produtos.json` local defasado não tem `d`).
 - **Exibição (`app.js`):** `promoInfo(p)` → `{isPromo, de, pct}` (`pct =
-  round((de-p)/de*100)`, só com `pct >= 1`); `pixPrice(p)` = 10% off
-  (`round(p*0.9, 2)`); `installmentsInfo(p)` = até `min(10, floor(p/5))` parcelas
+  round((de-p)/de*100)`, só com `pct >= 1`); `pixPrice(p)` = 10% off arredondado
+  para o múltiplo de R$ 0,10 mais próximo (meio sobe), em aritmética inteira
+  (`cents = round(p*100)`; `tenths = floor((cents*9 + 50)/100)`; retorna
+  `tenths/10`; ex.: 33,90 → 30,5; 8,10 → 7,3; 1,50 → 1,4; 26,55 → 23,9;
+  0,45 → 0,4); `pixInfo(p)` → `{value}` ou `null` quando `value >= p.p` (itens
+  de R$ 0,20 a R$ 0,50 empatam e p=0,39 arredonda para cima; card e modal
+  omitem `.sku-pix`/`.product-modal__pix` nesses casos);
+  `installmentsInfo(p)` = até `min(10, floor(p/5))` parcelas
   sem juros sobre o preço cheio, só com `n >= 2` (parcela mínima R$ 5);
   `productUnitLabel(u)` = `"cada"` para `UN`/`un`, `"/<u>"` para as demais e `""`
   quando vazia. Oferta: faixa vermelha `OFERTA` + `−N%` e preço principal em

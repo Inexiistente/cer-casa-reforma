@@ -21,9 +21,9 @@
 
 ## Current status
 - Last updated: 23/12/2026
-- Current iteration: I4 — deploy concluído + hotfix das imagens dos cards (reporte do usuário).
-- Current validation level (V0–V4): **V4 local + V4 em produção** — local: `node tools/check.mjs` 14/14 (projeto e `cards-site`), `test_busca` 11/11, `test_fotos_ui` 12/12, `test_cards_ui` 13/13, `unittest` 47 OK (skipped=1 local / 47 OK no clone com seed), `verifier` PASS, `critic-alt` sem P0, Playwright final **136/136 PASS** (inclui `IMG_FIT_JS`); produção: `prod_check.py` OK e `prod_validate.py` **23/23 PASS** (tokens `styles.css?v=84990049`/`app.js?v=ba13455c`; 0649 com `d=37.9`).
-- Produção: commits `6b79787` (cards + promoção + testes/docs), `95b3007` (bot 15:30, preservou `d=37.9` com o sync novo) e `1970f2a` (hotfix: imagem contida/centralizada na mídia 4:3). Workflows Pages e sync `success`.
+- Current iteration: I5 — Pix arredondado para o múltiplo de R$ 0,10 mais próximo (meio sobe) e omitido quando não fica abaixo do preço cheio (implementado e validado localmente; deploy pendente).
+- Current validation level (V0–V4): **V4 local** — `node tools/check.mjs` 14/14 (projeto e `cards-site`), `test_busca` 11/11, `test_fotos_ui` 13/13, `test_cards_ui` 14/14, `unittest` 47 OK (skipped=1 local / 47 OK no `cards-site`), Playwright **137/137 PASS**; produção (até I4): `prod_check.py` OK e `prod_validate.py` **23/23 PASS** (tokens `styles.css?v=84990049`/`app.js?v=ba13455c`; 0649 com `d=37.9`).
+- Produção: commits `6b79787` (cards + promoção + testes/docs), `95b3007` (bot 15:30, preservou `d=37.9` com o sync novo), `1970f2a` (hotfix: imagem contida/centralizada na mídia 4:3) e `45cde93` (docs). Workflows Pages e sync `success`; I5 ainda não publicado.
 - Highest-priority open issues: nenhum bloqueador conhecido. Backlog opcional: `sizes` do `srcset` é conservador em 1024 (207,8 px reais vs hint 300 px — sem impacto, pois o hint é sempre ≥ 160 px e o navegador escolhe `<f>.webp`); screenshot da referência não persistido em disco.
 - Known limitations: screenshot da referência (REF-001) não está em disco (fatos transcritos em `reference-inventory.md`); subagentes `architect`/`critic` falharam por cota gratuita do provedor (plano pelo orquestrador; revisão por `critic-alt`); fotos reais do ERP têm largura natural pequena (~160–300px).
 

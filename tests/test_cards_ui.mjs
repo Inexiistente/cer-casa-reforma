@@ -5,8 +5,9 @@
  * Carrega app.js num sandbox Node (vm) e confere:
  *  - regra de oferta: "PROMOÇÃO" no nome + campo `d` (preço regular anterior),
  *    percentual arredondado, faixa só em oferta, "de" riscado;
- *  - Pix com 10% de desconto e parcelamento até 10x com parcela mínima R$ 5
- *    sobre o preço cheio;
+ *  - Pix com 10% de desconto arredondado para o múltiplo de R$ 0,10 mais
+ *    próximo (meio sobe), omitido quando não fica abaixo do preço cheio; e
+ *    parcelamento até 10x com parcela mínima R$ 5 sobre o preço cheio;
  *  - unidade: "cada" para UN, "/UNIDADE" para as demais;
  *  - parseProductDisplay remove "PROMOÇÃO" do título sem afetar a busca;
  *  - markup do card (oferta/normal/sem d/sem estoque/na lista), controles,
@@ -248,12 +249,28 @@ check("promoInfo: oferta com d válido, sem d, d inválido e item normal", () =>
   return "pct = round((de - p) / de * 100)";
 });
 
-check("pixPrice aplica 10% de desconto com 2 casas", () => {
-  assertEqual(call("pixPrice", PROMO), 30.51, "33.90");
-  assertEqual(call("pixPrice", BARATO), 0.36, "0.40");
-  assertEqual(call("pixPrice", NORMAL), 11.25, "12.50");
-  assertEqual(call("pixPrice", SEM_ESTOQUE), 7.29, "8.10");
-  assertEqual(call("pixPrice", { ...NORMAL, p: 2266.6 }), 2039.94, "2266.60");
+check("pixPrice: 10% off arredondado para o múltiplo de R$ 0,10 (meio sobe)", () => {
+  assertEqual(call("pixPrice", PROMO), 30.5, "33.90 -> 30.51 -> 30.50");
+  assertEqual(call("pixPrice", BARATO), 0.4, "0.40 -> 0.36 -> 0.40");
+  assertEqual(call("pixPrice", NORMAL), 11.3, "12.50 -> 11.25 -> 11.30");
+  assertEqual(call("pixPrice", SEM_ESTOQUE), 7.3, "8.10 -> 7.29 -> 7.30");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 2266.6 }), 2039.9, "2266.60 -> 2039.94 -> 2039.90");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 26.55 }), 23.9, "26.55 -> 23.895 -> 23.90");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 1.5 }), 1.4, "1.50 -> 1.35 -> 1.40");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 0.45 }), 0.4, "0.45 -> 0.405 -> 0.40");
+  assertEqual(call("pixPrice", { ...NORMAL, p: 0.5 }), 0.5, "0.50 -> 0.45 -> 0.50");
+  return "";
+});
+
+check("pixInfo devolve null quando o valor arredondado não fica abaixo do preço", () => {
+  assertEqual(call("pixInfo", PROMO), { value: 30.5 }, "33.90");
+  assertEqual(call("pixInfo", NORMAL), { value: 11.3 }, "12.50");
+  assertEqual(call("pixInfo", BARATO), null, "0.40 empata (0.36 -> 0.40)");
+  for (const preco of [0.2, 0.3, 0.4, 0.5]) {
+    assertEqual(call("pixInfo", { ...NORMAL, p: preco }), null, `${preco} empata`);
+  }
+  assertEqual(call("pixInfo", { ...NORMAL, p: 0.39 }), null, "0.39 arredonda para 0.40 (acima)");
+  assertEqual(call("pixInfo", { ...NORMAL, p: 0.45 }), { value: 0.4 }, "0.45 ainda tem desconto");
   return "";
 });
 
@@ -300,7 +317,7 @@ check("card de oferta (0649): faixa −11%, de R$ 37,90, preço vermelho, Pix e 
   assert(html.includes("OFERTA") && html.includes("−11%"), "OFERTA −11%");
   assert(html.includes("sku-de") && html.includes("37,90"), "'de' riscado R$ 37,90");
   assert(html.includes("sku-price") && html.includes("33,90") && html.includes("cada"), "preco R$ 33,90 cada");
-  assert(html.includes("30,51") && html.includes("à vista no Pix") && html.includes("−10%"), "Pix R$ 30,51");
+  assert(html.includes("30,50") && html.includes("à vista no Pix") && html.includes("−10%"), "Pix R$ 30,50");
   assert(html.includes("até 6x de") && html.includes("5,65") && html.includes("sem juros"), "até 6x de R$ 5,65");
   assert(html.includes('class="sku-add"') && html.includes('data-delta="1"'), "botao adicionar +1");
   assert(html.includes("Adicionar à minha lista"), "rotulo do botao");
@@ -315,7 +332,7 @@ check("card normal: sem faixa, preço escuro, 'cada' para UN e /MT para metro", 
   assert(!barato.includes("sku-offer") && !barato.includes("sku-de"), "sem oferta/de");
   assert(!barato.includes("sem juros"), "0.40 nao tem parcelas");
   assert(barato.includes("sku-price") && barato.includes("0,40") && barato.includes("cada"), "preco 0,40 cada");
-  assert(barato.includes("0,36") && barato.includes("à vista no Pix"), "Pix 0,36");
+  assert(!barato.includes("sku-pix") && !barato.includes("à vista no Pix"), "0.40 sem linha Pix (arredonda para o preco)");
   assert(barato.includes("Adicionar à minha lista"), "CTA");
 
   const metro = cardHtml(METRO);
@@ -324,7 +341,7 @@ check("card normal: sem faixa, preço escuro, 'cada' para UN e /MT para metro", 
 
   const normal = cardHtml(NORMAL);
   assert(normal.includes("até 2x de") && normal.includes("6,25") && normal.includes("sem juros"), "12.50 em 2x");
-  assert(normal.includes("11,25") && normal.includes("à vista no Pix"), "Pix 11,25");
+  assert(normal.includes("11,30") && normal.includes("à vista no Pix"), "Pix 11,30");
   return "";
 });
 
@@ -383,11 +400,13 @@ check("card escapa HTML, destaca busca e não quebra o link do WhatsApp", () => 
 check("modal: parcelas sobre preço cheio e oferta sem regressão", () => {
   const normal = modalHtml(NORMAL);
   assert(normal.includes("até 2x de") && normal.includes("6,25") && normal.includes("sem juros"), "12.50 em 2x");
-  assert(normal.includes("11,25") && normal.includes("à vista no Pix"), "Pix 11,25");
+  assert(normal.includes("11,30") && normal.includes("à vista no Pix"), "Pix 11,30");
   assert(!normal.includes("product-modal__offer"), "sem oferta");
+  const barato = modalHtml(BARATO);
+  assert(!barato.includes("product-modal__pix") && !barato.includes("à vista no Pix"), "0.40 sem linha Pix no modal");
   const promo = modalHtml(PROMO);
   assert(promo.includes("product-modal__offer") && promo.includes("sku-de") && promo.includes("37,90"), "oferta no modal");
-  assert(promo.includes("30,51") && promo.includes("até 6x de") && promo.includes("5,65"), "Pix/parcelas no modal");
+  assert(promo.includes("30,50") && promo.includes("até 6x de") && promo.includes("5,65"), "Pix/parcelas no modal");
   assert(!/promo[çc][aã]o/i.test(promo), "modal nao mostra PROMOÇÃO");
   return "";
 });

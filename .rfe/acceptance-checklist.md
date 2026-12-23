@@ -7,8 +7,8 @@
 
 ## UI — card
 - [x] `#grid` renderiza cards (`.sku-card`) em grade (`#grid.sku-grid`); `data-code` presente; cliques em `[data-open-product]` abrem modal; `[data-code][data-delta]` alteram a lista — validado no Playwright (1440/390) e `tests/test_cards_ui.mjs`.
-- [x] Card normal: foto (ou tile), nome (sem "Promoção"), código, setor, "Pronta entrega"/"Sob consulta", preço `R$ X` + unidade ("cada" para UN), Pix = `R$ 0,9p à vista no Pix` (10% off), parcelas `até Nx de R$ Y sem juros` (N = min(10, floor(p/5)), só N ≥ 2), botão "Adicionar à minha lista" — validado em 0647, 0650, 0019, 2916, 3122, 1599, 0327, 3407 e helpers.
-- [x] Card em oferta (`0649`): faixa vermelha "OFERTA" + "−11%", "de R$ 37,90" riscado, preço em vermelho, Pix R$ 30,51, até 6x de R$ 5,65 sem juros; sem "Promoção" no título; demais itens sem faixa — validado no Playwright (light/dark, 1440/390) e nos testes.
+- [x] Card normal: foto (ou tile), nome (sem "Promoção"), código, setor, "Pronta entrega"/"Sob consulta", preço `R$ X` + unidade ("cada" para UN), Pix = 10% off arredondado para o múltiplo de R$ 0,10 mais próximo (meio sobe) exibido como `R$ Y à vista no Pix −10%` **somente quando Y < preço cheio** (itens de R$ 0,20–0,50 ficam sem linha Pix), parcelas `até Nx de R$ Y sem juros` (N = min(10, floor(p/5)), só N ≥ 2), botão "Adicionar à minha lista" — validado em 0647 (7,30), 0650 (1,40), 0019 (sem Pix), 2916 (125,70), 3122 (25,50), 1599 (157,70), 0327 (13,60), 3407 (168,30) e helpers.
+- [x] Card em oferta (`0649`): faixa vermelha "OFERTA" + "−11%", "de R$ 37,90" riscado, preço em vermelho, Pix R$ 30,50, até 6x de R$ 5,65 sem juros; sem "Promoção" no título; demais itens sem faixa — validado no Playwright (light/dark, 1440/390) e nos testes.
 - [x] Item sem estoque: sem faixa indevida, rótulo "Sob consulta" e link "Consultar no WhatsApp" junto ao CTA (`#2504` em 1440, 390 e 360; stepper + consulta sem sobreposição).
 - [x] Item na lista: card `.in-slip` com stepper `− qty +` funcional; `patchSkuRow` atualiza card existente — validado em 390 (adicionar → qty 2 → reload/persistência → remover → dock) e no modal +1.
 - [x] Sem foto / foto quebrada: tile do setor permanece visível; `error` em imagem do card trata `.is-broken`/`hidden` — validado com rota abortada em 390 (`cards-390-broken.png`).
@@ -25,10 +25,10 @@
 
 ## Testes / validação
 - [x] `node tools/check.mjs` PASS (14/14) no projeto e no `cards-site`.
-- [x] `node tests/test_busca.mjs` (11/11), `node tests/test_fotos_ui.mjs` (12/12, atualizado), `node tests/test_cards_ui.mjs` (13/13, novo), Python `unittest discover` 47 OK (skipped=1).
-- [x] Testes novos: preço/Pix/parcelas/promoção/unidade (helpers JS em `test_cards_ui.mjs`) e regra de `d` no sync (`test_promocao.py`).
-- [x] `node tools/stamp-assets.mjs` aplicado; tokens em dia (`styles.css?v=59fe90c1`, `assets/balcao.jpg?v=7a5e32f3`, `app.js?v=ba13455c`; `--check` OK).
-- [x] Playwright local (`cards_validate.py`, `cards-site` via `http.server` na porta 8773, sem ERP): 128/128 PASS, 0 FAIL nos viewports 1440/1280/1160/1024/960/768/390/360; capturas em `cards-shots/`; 0 pageerror/HTTP/console inesperados.
+- [x] `node tests/test_busca.mjs` (11/11), `node tests/test_fotos_ui.mjs` (13/13, atualizado), `node tests/test_cards_ui.mjs` (14/14, atualizado), Python `unittest discover` 47 OK (skipped=1).
+- [x] Testes novos: preço/Pix/parcelas/promoção/unidade (helpers JS em `test_cards_ui.mjs`, incluindo `pixInfo` e casos de arredondamento/empate) e regra de `d` no sync (`test_promocao.py`).
+- [x] `node tools/stamp-assets.mjs` aplicado; tokens em dia (`styles.css?v=84990049`, `assets/balcao.jpg?v=7a5e32f3`, `app.js?v=0425adb8`; `--check` OK).
+- [x] Playwright local (`cards_validate.py`, `cards-site` via `http.server` na porta 8773, sem ERP): 137/137 PASS, 0 FAIL nos viewports 1440/1280/1160/1024/960/768/390/360; capturas em `cards-shots/`; 0 pageerror/HTTP/console inesperados.
 - [x] Comparação com REF-001 registrada em `divergence-matrix.md` / `iteration-log.md` (limitação: screenshot original não está em disco).
 - [x] `verifier` PASS; `critic-alt` sem P0; P1/P2/P3 procedentes aplicados e P2 de `sizes` refutado com medição real.
 - [x] Deploy somente com OK explícito do usuário (fora deste checklist até autorização).

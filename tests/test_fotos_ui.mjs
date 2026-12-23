@@ -297,7 +297,7 @@ check("modal com foto: foto maior, dados, preço, Pix, +1/+5, WhatsApp e fechar"
   assert(html.includes("<small>cada</small>"), "unidade 'cada' (UN), igual ao card");
   assert(!html.includes("/UN"), "nao mostra /UN cru no modal");
   assert(html.includes("product-modal__pricing"), "bloco de preco");
-  assert(html.includes("product-modal__pix") && html.includes("0,36") && html.includes("à vista no Pix"), "Pix com 10% off");
+  assert(!html.includes("product-modal__pix") && !html.includes("à vista no Pix"), "R$ 0,40 sem linha Pix (arredonda para o preco)");
   assert(!html.includes("product-modal__offer"), "sem oferta em item normal");
   assert(!html.includes("sem juros"), "R$ 0,40 nao tem parcelamento");
   assert(html.includes('data-modal-delta="1"'), "+1");
@@ -334,9 +334,16 @@ check("modal de oferta: faixa, 'de', preço em vermelho, Pix e parcelas", () => 
   assert(html.includes("sku-de") && html.includes("37,90"), "preco anterior riscado");
   assert(html.includes("product-modal__price is-promo"), "preco de oferta em destaque");
   assert(html.includes("33,90"), "preco atual");
-  assert(html.includes("30,51") && html.includes("à vista no Pix"), "Pix R$ 30,51");
+  assert(html.includes("30,50") && html.includes("à vista no Pix"), "Pix R$ 30,50");
   assert(html.includes("até 6x de") && html.includes("5,65") && html.includes("sem juros"), "parcelas até 6x");
   return title;
+});
+
+check("modal com Pix arredondado (0647): R$ 8,10 -> Pix R$ 7,30", () => {
+  const html = modalHtml({ ...COM_FOTO, c: "0647", p: 8.1 });
+  assert(html.includes("product-modal__pix") && html.includes("7,30") && html.includes("à vista no Pix"), "Pix R$ 7,30 no modal");
+  assert(html.includes("−10%"), "selo -10%");
+  return "";
 });
 
 check("modal mostra specs extraídas do nome (chips)", () => {

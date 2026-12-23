@@ -57,3 +57,19 @@
 - **Deploy do hotfix (commit `1970f2a`, sobre `95b3007`)**: token `styles.css: 59fe90c1 -> 84990049`; validação no clone (check 14/14, stamp OK, Node 11/12/13, unittest 47 OK); push; Pages run `51409473326` `success`.
 - **Produção pós-hotfix:** `prod_check.py` OK (esperando `styles.css?v=84990049`); `prod_validate.py` **23/23 PASS** (inclui imagem contida/centralizada em 1440 e 390); geometria real: 1440 → img 226,9×164,8 dentro de mídia 244,5×183,4 (offsets 8,8/8,8/8,8/9,8); 390 → 165,4×119,9 dentro de 178,2×133,6 (6,4/6,4/6,4/7,4); capturas `inspect-prod-1440-grid.png` / `inspect-prod-390-grid.png`.
 - Nota: o watcher do cron das 18:37Z não registrou execução até 18:42Z; a execução das 18:30Z já havia sido confirmada via `gh run list` (run `51407288282`, `success`).
+
+## I5 — Pix arredondado para múltiplo de R$ 0,10 (23/12/2026, pedido do usuário)
+- **Pedido:** "criar uma regra que arredondasse os valores do pix".
+- **Decisões do usuário (23/12):**
+  1. Arredondar para o múltiplo de R$ 0,10 mais próximo (meio sobe): 33,90 → 30,51 → 30,50; 8,10 → 7,29 → 7,30; 1,50 → 1,35 → 1,40; 0,45 → 0,405 → 0,40; 26,55 → 23,895 → 23,90; 12,50 → 11,25 → 11,30; 0,50 → 0,45 → 0,50; 2266,60 → 2039,94 → 2039,90.
+  2. Omitir a linha Pix quando o valor arredondado **não fica abaixo do preço cheio** (55 itens do catálogo com preços R$ 0,20/0,30/0,40/0,50 empatam; `0019` R$ 0,40 → sem linha Pix; nada fica acima do preço no catálogo, e a guarda `value < p.p` cobre também 0,39 → 0,40).
+- **Catálogo (`pix_stats.py`, 3.004 itens):** 2.403 itens mudam de valor vs arredondamento em centavos; 55 empatam (omitidos); 0 acima do preço; 230 itens têm `p*0,9` com 3 casas.
+- **Código (`app.js`):**
+  - `pixPrice(p)`: aritmética inteira — `cents = Math.round(p.p * 100)`; `tenths = Math.floor((cents * 9 + 50) / 100)`; retorna `tenths / 10` (constante `PIX_DISCOUNT` removida).
+  - `pixInfo(p)`: `{ value }` se `value < p.p`, senão `null`.
+  - `buildSkuPriceHtml` e `buildProductModalHtml`: `.sku-pix`/`.product-modal__pix` só são renderizados quando `pixInfo(p)` não é `null` (badge `−10%` e `title="10% de desconto no Pix"` mantidos).
+- **Testes:** `tests/test_cards_ui.mjs` (14 checagens; `pixPrice` com os casos acima + novo check `pixInfo`; card 0649 Pix 30,50; 0019 sem Pix; normal 11,30; modal 11,30/30,50 e 0019 sem Pix); `tests/test_fotos_ui.mjs` (13 checagens; modal 0,40 sem Pix; oferta 30,50; novo caso 0647 → 7,30).
+- **Validadores:** `cards_validate.py` (0649 30,50; 0647 7,30; 0650 1,40; 1599 157,70; 2916 125,70; 3122 25,50; 0019 sem linha Pix; 0327 13,60; modal 390/1440 30,50; novo check modal 390 do 0019 sem Pix); `prod_validate.py` (30,50/7,30 + novo check 0019 sem linha Pix); `prod_check.py` (token `app.js?v=0425adb8`; app contém `pixInfo`).
+- **`node tools/stamp-assets.mjs`:** `app.js: ba13455c -> 0425adb8`. Tokens finais: `styles.css?v=84990049`, `assets/balcao.jpg?v=7a5e32f3`, `app.js?v=0425adb8`.
+- **Validação local:** `node tools\check.mjs` **14/14 PASS** no projeto e no `cards-site` (`fotos=1846, ofertas=1` no `cards-site`); Node `test_busca` 11/11, `test_fotos_ui` 13/13, `test_cards_ui` 14/14; `py_compile` exit 0; `unittest` 47 OK (projeto skipped=1; `cards-site` 47 OK); Playwright (`cards_validate.py`): **137/137 PASS, 0 FAIL** (inclui 0019 sem Pix no card e no modal 390).
+- Nível de validação: **V4 local**. Deploy pendente.

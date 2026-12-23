@@ -277,7 +277,6 @@ function parseProductDisplay(p) {
    1b. PREÇO CHEIO, PIX (10% OFF), PARCELAS (ATÉ 10X, MÍN. R$ 5) E OFERTA
    ========================================================================== */
 const PROMO_NAME_RE = /\bpromoc(?:ao|oes)\b/;
-const PIX_DISCOUNT = 0.1;
 const INSTALLMENT_MAX = 10;
 const INSTALLMENT_MIN_VALUE = 5;
 
@@ -297,8 +296,20 @@ function promoInfo(p) {
   return { isPromo, de, pct };
 }
 
+// 10% de desconto arredondado para o múltiplo de R$ 0,10 mais próximo (meio sobe),
+// em aritmética inteira: em centavos, pix = cents * 0.9 = cents * 9 / 10; em
+// décimos de real, floor((cents * 9 + 50) / 100).
 function pixPrice(p) {
-  return Math.round(p.p * (1 - PIX_DISCOUNT) * 100) / 100;
+  const cents = Math.round(p.p * 100);
+  const tenths = Math.floor((cents * 9 + 50) / 100);
+  return tenths / 10;
+}
+
+// Só exibe o Pix quando o arredondamento mantém o valor abaixo do preço cheio
+// (ex.: R$ 0,40 -> 0,36 -> 0,40 empata com o preço; o item fica sem linha Pix).
+function pixInfo(p) {
+  const value = pixPrice(p);
+  return value < p.p ? { value } : null;
 }
 
 function installmentsInfo(p) {
@@ -479,8 +490,12 @@ function buildSkuCardMediaHtml(p) {
 
 function buildSkuPriceHtml(p) {
   const promo = promoInfo(p);
+  const pix = pixInfo(p);
   const inst = installmentsInfo(p);
   const de = promo.de ? `<span class="sku-de">de ${brl.format(promo.de)}</span>` : "";
+  const pixHtml = pix
+    ? `<span class="sku-pix"><strong>${brl.format(pix.value)}</strong> à vista no Pix <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span></span>`
+    : "";
   const instHtml = inst
     ? `<span class="sku-installments">até ${inst.n}x de ${brl.format(inst.value)} sem juros</span>`
     : "";
@@ -488,7 +503,7 @@ function buildSkuPriceHtml(p) {
     <div class="sku-card__price">
       ${de}
       <span class="sku-price">${brl.format(p.p)}<small>${escapeHtml(productUnitLabel(p.u))}</small></span>
-      <span class="sku-pix"><strong>${brl.format(pixPrice(p))}</strong> à vista no Pix <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span></span>
+      ${pixHtml}
       ${instHtml}
     </div>`;
 }
@@ -498,6 +513,7 @@ function buildProductModalHtml(p) {
   const title = parsed.title;
   const photo = productPhotoUrl(p);
   const promo = promoInfo(p);
+  const pix = pixInfo(p);
   const inst = installmentsInfo(p);
   const askUrl = waLink(`Olá! Vi no site o item "${title}" (cód. ${p.c}) e gostaria de confirmar disponibilidade no balcão.`);
   const specsHtml = parsed.specs.length
@@ -505,6 +521,9 @@ function buildProductModalHtml(p) {
     : "";
   const offerHtml = promo.isPromo
     ? `<div class="product-modal__offer">${buildPromoBadgeHtml(p, true)}${promo.de ? `<span class="sku-de">de ${brl.format(promo.de)}</span>` : ""}</div>`
+    : "";
+  const pixHtml = pix
+    ? `<div class="product-modal__pix"><strong>${brl.format(pix.value)}</strong> à vista no Pix <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span></div>`
     : "";
   const instHtml = inst
     ? `<div class="product-modal__installments">até ${inst.n}x de ${brl.format(inst.value)} sem juros</div>`
@@ -529,7 +548,7 @@ function buildProductModalHtml(p) {
         <div class="product-modal__pricing">
           ${offerHtml}
           <div class="product-modal__price${promo.isPromo ? " is-promo" : ""}">${brl.format(p.p)}<small>${escapeHtml(productUnitLabel(p.u))}</small></div>
-          <div class="product-modal__pix"><strong>${brl.format(pixPrice(p))}</strong> à vista no Pix <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span></div>
+          ${pixHtml}
           ${instHtml}
         </div>
         <div class="product-modal__actions">
