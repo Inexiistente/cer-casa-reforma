@@ -323,7 +323,7 @@ check("modal sem foto / f inválido: tile do setor, sem imagem", () => {
   return "";
 });
 
-check("modal de oferta: faixa, preço cheio em vermelho, Pix do ERP e parcelas", () => {
+check("modal de oferta: faixa, 'de' riscado, R$ 33,90 em vermelho no Pix e parcelas sobre o original", () => {
   const html = modalHtml(OFERTA);
   const title = titleOf(OFERTA);
   assert(!/promo[çc][aã]o/i.test(title), "titulo sem PROMOÇÃO");
@@ -331,12 +331,13 @@ check("modal de oferta: faixa, preço cheio em vermelho, Pix do ERP e parcelas",
   assert(html.includes("product-modal__offer"), "bloco de oferta");
   assert(html.includes("sku-offer--inline"), "faixa inline");
   assert(html.includes("OFERTA") && html.includes("−11%"), "OFERTA −11%");
-  assert(!html.includes("sku-de"), "sem 'de' riscado (d virou preco principal)");
+  assert(html.includes("sku-de") && html.includes("de R$") && html.includes("37,90"), "'de R$ 37,90' riscado (preco original)");
   assert(html.includes("product-modal__price is-promo"), "preco de oferta em destaque");
-  assert(html.includes("37,90"), "preco cheio R$ 37,90");
-  assert(html.includes("product-modal__pix") && html.includes("33,90") && html.includes("à vista no Pix"), "Pix R$ 33,90 (p do ERP)");
-  assert(!html.includes("sku-pix__badge") && !html.includes("10% de desconto no Pix"), "Pix de promocao sem selo -10%");
-  assert(html.includes("até 7x de") && html.includes("5,41") && html.includes("sem juros"), "parcelas até 7x de R$ 5,41");
+  assert(html.includes("33,90") && html.includes("cada"), "preco principal R$ 33,90 cada (valor do Pix)");
+  assert(html.includes('<small class="sku-price__pix">no Pix</small>'), "marca 'no Pix' no preco");
+  assert(!html.includes("product-modal__pix") && !html.includes("à vista no Pix"), "sem linha Pix separada em promocao");
+  assert(!html.includes("sku-pix__badge") && !html.includes("10% de desconto no Pix"), "sem selo -10%");
+  assert(html.includes("até 7x de") && html.includes("5,41") && html.includes("sem juros"), "parcelas sobre o original: até 7x de R$ 5,41");
   return title;
 });
 

@@ -296,8 +296,9 @@ function promoInfo(p) {
   return { isPromo, de, pct };
 }
 
-// Preço cheio exibido no card/modal: em promoção com `d` válido, o `d` é o preço
-// cheio (o `p` do ERP já é o valor à vista no Pix); nos demais itens, `p` é o cheio.
+// Preço cheio/original (base das parcelas, do "de" riscado e da comparação do
+// Pix): em promoção com `d` válido, o `d` é o preço original (o `p` do ERP já é
+// o valor à vista no Pix); nos demais itens, `p` é o cheio.
 function fullPrice(p) {
   const promo = promoInfo(p);
   return promo.de || p.p;
@@ -308,7 +309,7 @@ function fullPrice(p) {
 //   próximo (meio sobe), em aritmética inteira: em centavos, pix = cents * 9 / 10;
 //   em décimos de real, floor((cents * 9 + 50) / 100);
 // - item em promoção ("PROMOÇÃO" no nome): o preço do ERP (`p`) já é o valor à
-//   vista no Pix (não aplicar 10% de novo).
+//   vista no Pix (não aplicar 10% de novo); é ele o preço principal em vermelho.
 function pixPrice(p) {
   if (isPromoName(p && p.n)) return p.p;
   const cents = Math.round(p.p * 100);
@@ -316,9 +317,9 @@ function pixPrice(p) {
   return tenths / 10;
 }
 
-// Só exibe a linha Pix quando o valor fica abaixo do preço cheio:
+// Valor do Pix só quando fica abaixo do preço cheio:
 // - item normal: pix arredondado < p (ex.: R$ 0,40 -> 0,36 -> 0,40 empata: sem linha);
-// - promoção: o Pix (p) só aparece com `d` válido acima (senão não há cheio conhecido).
+// - promoção: o Pix (p) só é menor que o original com `d` válido acima.
 function pixInfo(p) {
   const value = pixPrice(p);
   return value < fullPrice(p) ? { value } : null;
@@ -505,16 +506,22 @@ function buildSkuPriceHtml(p) {
   const promo = promoInfo(p);
   const pix = pixInfo(p);
   const inst = installmentsInfo(p);
-  const pixBadge = promo.isPromo ? "" : ` <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span>`;
-  const pixHtml = pix
-    ? `<span class="sku-pix"><strong>${brl.format(pix.value)}</strong> à vista no Pix${pixBadge}</span>`
+  // Em promoção o valor do ERP (`p`) já é o valor à vista no Pix: o preço
+  // principal em vermelho é o do Pix (com a marca "no Pix"), o `d` volta como
+  // "de" riscado e as parcelas usam o preço original (`fullPrice`). A linha Pix
+  // separada (com selo −10%) fica só para os itens normais.
+  const de = promo.de ? `<span class="sku-de">de ${brl.format(promo.de)}</span>` : "";
+  const pixTag = promo.isPromo ? ` <small class="sku-price__pix">no Pix</small>` : "";
+  const pixHtml = !promo.isPromo && pix
+    ? `<span class="sku-pix"><strong>${brl.format(pix.value)}</strong> à vista no Pix <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span></span>`
     : "";
   const instHtml = inst
     ? `<span class="sku-installments">até ${inst.n}x de ${brl.format(inst.value)} sem juros</span>`
     : "";
   return `
     <div class="sku-card__price">
-      <span class="sku-price">${brl.format(fullPrice(p))}<small>${escapeHtml(productUnitLabel(p.u))}</small></span>
+      ${de}
+      <span class="sku-price">${brl.format(promo.isPromo ? pixPrice(p) : p.p)}<small>${escapeHtml(productUnitLabel(p.u))}</small>${pixTag}</span>
       ${pixHtml}
       ${instHtml}
     </div>`;
@@ -532,11 +539,11 @@ function buildProductModalHtml(p) {
     ? `<div class="product-modal__specs">${parsed.specs.map((sp) => `<span class="spec-chip">${escapeHtml(sp)}</span>`).join("")}</div>`
     : "";
   const offerHtml = promo.isPromo
-    ? `<div class="product-modal__offer">${buildPromoBadgeHtml(p, true)}</div>`
+    ? `<div class="product-modal__offer">${buildPromoBadgeHtml(p, true)}${promo.de ? `<span class="sku-de">de ${brl.format(promo.de)}</span>` : ""}</div>`
     : "";
-  const pixBadge = promo.isPromo ? "" : ` <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span>`;
-  const pixHtml = pix
-    ? `<div class="product-modal__pix"><strong>${brl.format(pix.value)}</strong> à vista no Pix${pixBadge}</div>`
+  const pixTag = promo.isPromo ? ` <small class="sku-price__pix">no Pix</small>` : "";
+  const pixHtml = !promo.isPromo && pix
+    ? `<div class="product-modal__pix"><strong>${brl.format(pix.value)}</strong> à vista no Pix <span class="sku-pix__badge" title="10% de desconto no Pix">−10%</span></div>`
     : "";
   const instHtml = inst
     ? `<div class="product-modal__installments">até ${inst.n}x de ${brl.format(inst.value)} sem juros</div>`
@@ -560,7 +567,7 @@ function buildProductModalHtml(p) {
         ${specsHtml}
         <div class="product-modal__pricing">
           ${offerHtml}
-          <div class="product-modal__price${promo.isPromo ? " is-promo" : ""}">${brl.format(fullPrice(p))}<small>${escapeHtml(productUnitLabel(p.u))}</small></div>
+          <div class="product-modal__price${promo.isPromo ? " is-promo" : ""}">${brl.format(promo.isPromo ? pixPrice(p) : p.p)}<small>${escapeHtml(productUnitLabel(p.u))}</small>${pixTag}</div>
           ${pixHtml}
           ${instHtml}
         </div>

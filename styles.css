@@ -2372,6 +2372,13 @@ mark.hl {
 [data-theme="dark"] .sku-installments,
 [data-theme="dark"] .product-modal__price small,
 [data-theme="dark"] .product-modal__installments { color: var(--ink-secondary); }
+/* "no Pix" ao lado do preço em promoção (o valor do ERP já é o valor no Pix) */
+.sku-price small.sku-price__pix,
+.product-modal__price small.sku-price__pix {
+  color: var(--emerald-text);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
 
 .sku-controls {
   display: flex;

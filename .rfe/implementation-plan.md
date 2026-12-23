@@ -4,6 +4,8 @@
 
 > **Nota I6 (23/12/2026, correção do usuário):** em item em promoção o `p` do ERP já é o valor à vista no Pix e o `d` é o preço cheio. Helpers: `fullPrice(p)` = `promo.de || p.p`; `pixPrice(p)` = `p.p` em promoção (10% off arredondado só em item normal); `pixInfo(p)` = `{value}` se `value < fullPrice(p)` senão `null`; `installmentsInfo(p)` sobre `fullPrice(p)`. `.sku-de` não é mais renderizado; selo `−10%` só em item normal; preço principal do 0649 = R$ 37,90, Pix = R$ 33,90, parcelas = até 7x de R$ 5,41. Itens normais inalterados (regra I5). Detalhes em `iteration-log.md` (I6) e `divergence-matrix.md` (D-04/D-06/D-07).
 
+> **Nota I7 (23/12/2026, pedido do usuário):** promoções sempre são para pagamento no Pix. Em promoção (`isPromoName`): "de R$ d" riscado (`.sku-de`), preço principal em vermelho = `pixPrice(p)` (o `p` do ERP, valor do Pix) com a marca `<small class="sku-price__pix">no Pix</small>`, sem `.sku-pix` separado e sem selo `−10%`; parcelas sobre `fullPrice(p)` (original `d`); faixa `OFERTA` + `−N%`. Itens normais inalterados (Pix 10% off arredondado + selo `−10%`). 0649: de R$ 37,90, R$ 33,90 cada no Pix, até 7x de R$ 5,41. Substitui a exibição da I6. Detalhes em `iteration-log.md` (I7) e `divergence-matrix.md` (D-04/D-06/D-07).
+
 > **Status (23/12/2026): implementado e validado localmente (V4 local).** Desvios em relação ao plano inicial:
 > - o helper de unidade virou `productUnitLabel(u)` (`"cada"` para UN, `"/<u>"` para demais, `""` quando vazia) e é usado no card **e** no modal;
 > - o breakpoint de 2 colunas no desktop ficou `(max-width: 1359px) and (min-width: 961px)` (em vez de 1280px), e 821–960 (layout empilhado) usa 3 colunas;

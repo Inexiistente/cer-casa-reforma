@@ -5,8 +5,9 @@
  * Carrega app.js num sandbox Node (vm) e confere:
  *  - regra de oferta: "PROMOÇÃO" no nome + campo `d` (preço regular anterior),
  *    percentual arredondado, faixa só em oferta; em promoção o `p` do ERP já é
- *    o valor à vista no Pix e o `d` é o preço cheio (sem "de" riscado e sem
- *    selo "−10%" na linha Pix);
+ *    o valor à vista no Pix: "de R$ d" riscado, preço principal em vermelho =
+ *    valor do Pix (com marca "no Pix", sem linha Pix separada e sem selo
+ *    "−10%") e parcelas sobre o preço original (`d`);
  *  - itens normais: Pix com 10% de desconto arredondado para o múltiplo de
  *    R$ 0,10 mais próximo (meio sobe), omitido quando não fica abaixo do preço
  *    cheio; parcelamento até 10x com parcela mínima R$ 5 sobre o preço cheio;
@@ -334,17 +335,18 @@ check("parseProductDisplay tira PROMOÇÃO do título sem afetar a busca", () =>
   return title;
 });
 
-check("card de oferta (0649): faixa −11%, cheio R$ 37,90, Pix R$ 33,90 sem −10%, 7x", () => {
+check("card de oferta (0649): faixa −11%, de R$ 37,90, R$ 33,90 em vermelho no Pix, 7x de R$ 5,41", () => {
   const html = cardHtml(PROMO);
   assert(html.includes('class="sku-card is-promo"'), "classes is-promo");
   assert(html.includes('data-code="0649"'), "data-code");
   assert(html.includes('class="sku-offer"'), "faixa de oferta");
   assert(html.includes("OFERTA") && html.includes("−11%"), "OFERTA −11%");
-  assert(!html.includes("sku-de"), "sem 'de' riscado (d virou preco principal)");
-  assert(html.includes("sku-price") && html.includes("37,90") && html.includes("cada"), "preco cheio R$ 37,90 cada");
-  assert(html.includes("sku-pix") && html.includes("33,90") && html.includes("à vista no Pix"), "Pix R$ 33,90");
-  assert(!html.includes("sku-pix__badge") && !html.includes("10% de desconto no Pix"), "Pix de promocao sem selo -10%");
-  assert(html.includes("até 7x de") && html.includes("5,41") && html.includes("sem juros"), "até 7x de R$ 5,41");
+  assert(html.includes('class="sku-de"') && html.includes("de R$") && html.includes("37,90"), "'de R$ 37,90' riscado (preco original)");
+  assert(html.includes('<span class="sku-price">') && html.includes("33,90") && html.includes("cada"), "preco principal R$ 33,90 cada (valor do Pix)");
+  assert(html.includes('<small class="sku-price__pix">no Pix</small>'), "marca 'no Pix' no preco principal");
+  assert(!html.includes("sku-pix") && !html.includes("à vista no Pix"), "sem linha Pix separada em promocao");
+  assert(!html.includes("sku-pix__badge") && !html.includes("10% de desconto no Pix"), "sem selo -10%");
+  assert(html.includes("até 7x de") && html.includes("5,41") && html.includes("sem juros"), "parcelas sobre o original: até 7x de R$ 5,41");
   assert(html.includes('class="sku-add"') && html.includes('data-delta="1"'), "botao adicionar +1");
   assert(html.includes("Adicionar à minha lista"), "rotulo do botao");
   assert(html.includes("Pronta entrega") && html.includes("#0649"), "estoque/codigo");
@@ -371,14 +373,15 @@ check("card normal: sem faixa, preço escuro, 'cada' para UN e /MT para metro", 
   return "";
 });
 
-check("card em promoção sem d válido: faixa OFERTA sem %, sem 'de' e sem linha Pix", () => {
+check("card em promoção sem d válido: faixa OFERTA sem %, sem 'de', preço no Pix e sem linha Pix", () => {
   for (const p of [PROMO_SEM_D, PROMO_D_INVALIDO]) {
     const html = cardHtml(p);
     assert(html.includes('class="sku-card is-promo"'), `is-promo (${p.c})`);
     assert(html.includes('class="sku-offer"') && html.includes("OFERTA"), `faixa (${p.c})`);
     assert(!html.includes("sku-offer__pct"), `sem pct (${p.c})`);
     assert(!html.includes("sku-de"), `sem 'de' (${p.c})`);
-    assert(!html.includes("sku-pix") && !html.includes("à vista no Pix"), `sem linha Pix sem cheio conhecido (${p.c})`);
+    assert(!html.includes("sku-pix") && !html.includes("à vista no Pix"), `sem linha Pix separada (${p.c})`);
+    assert(html.includes('<small class="sku-price__pix">no Pix</small>'), `marca 'no Pix' no preco (${p.c})`);
   }
   const semD = cardHtml(PROMO_SEM_D);
   assert(semD.includes("99,90") && semD.includes("até 10x de") && semD.includes("9,99"), "PROMO_SEM_D: preco/parcelas sobre p (fallback)");
@@ -434,9 +437,10 @@ check("modal: parcelas sobre preço cheio e oferta sem regressão", () => {
   const barato = modalHtml(BARATO);
   assert(!barato.includes("product-modal__pix") && !barato.includes("à vista no Pix"), "0.40 sem linha Pix no modal");
   const promo = modalHtml(PROMO);
-  assert(promo.includes("product-modal__offer") && !promo.includes("sku-de"), "oferta no modal sem 'de'");
-  assert(promo.includes("product-modal__price is-promo") && promo.includes("37,90"), "preco cheio R$ 37,90 em destaque");
-  assert(promo.includes("product-modal__pix") && promo.includes("33,90") && promo.includes("à vista no Pix"), "Pix R$ 33,90 no modal");
+  assert(promo.includes("product-modal__offer") && promo.includes("sku-de") && promo.includes("37,90"), "oferta no modal com 'de R$ 37,90'");
+  assert(promo.includes("product-modal__price is-promo") && promo.includes("33,90") && promo.includes("cada"), "preco principal R$ 33,90 cada (valor do Pix) em destaque");
+  assert(promo.includes('<small class="sku-price__pix">no Pix</small>'), "marca 'no Pix' no modal");
+  assert(!promo.includes("product-modal__pix") && !promo.includes("à vista no Pix"), "sem linha Pix separada no modal");
   assert(!promo.includes("sku-pix__badge") && !promo.includes("10% de desconto no Pix"), "sem selo -10% no modal");
   assert(promo.includes("até 7x de") && promo.includes("5,41"), "parcelas 7x de R$ 5,41 no modal");
   assert(!/promo[çc][aã]o/i.test(promo), "modal nao mostra PROMOÇÃO");
