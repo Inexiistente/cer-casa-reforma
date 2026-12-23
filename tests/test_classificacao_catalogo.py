@@ -57,7 +57,10 @@ class TestCatalogo(unittest.TestCase):
         vistos: set[str] = set()
         for p in self.produtos:
             with self.subTest(codigo=p.get("c")):
-                self.assertEqual(set(p), {"c", "n", "u", "p", "s", "g"})
+                self.assertIn(
+                    set(p),
+                    ({"c", "n", "u", "p", "s", "g"}, {"c", "n", "u", "p", "s", "g", "f"}),
+                )
                 self.assertIsInstance(p["c"], str)
                 self.assertTrue(p["c"].strip())
                 self.assertIsInstance(p["n"], str)
@@ -67,8 +70,24 @@ class TestCatalogo(unittest.TestCase):
                 self.assertIsInstance(p["s"], bool)
                 self.assertIsInstance(p["g"], str)
                 self.assertIn(p["g"], SETORES)
+                if "f" in p:
+                    self.assertIsInstance(p["f"], str)
+                    self.assertRegex(p["f"], r"^[0-9a-f]{8}$")
                 self.assertNotIn(p["c"], vistos, f"codigo duplicado: {p['c']}")
                 vistos.add(p["c"])
+
+    def test_fotos_referenciadas_existem(self) -> None:
+        com_foto = [p for p in self.produtos if p.get("f")]
+        if not com_foto:
+            self.skipTest("catalogo ainda sem fotos (f)")
+        base = RAIZ / "assets" / "produtos"
+        faltando = []
+        for p in com_foto:
+            for nome in (f"{p['f']}.webp", f"{p['f']}-t.webp"):
+                alvo = base / nome
+                if not alvo.is_file() or alvo.stat().st_size == 0:
+                    faltando.append(nome)
+        self.assertEqual(faltando[:20], [], "fotos referenciadas ausentes/vazias")
 
     def test_g_gravado_igual_classificador(self) -> None:
         divergentes = []

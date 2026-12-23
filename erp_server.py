@@ -67,6 +67,7 @@ from app import storage as erp_storage  # noqa: E402
 from app.erp.centauro import CentauroERP  # noqa: E402
 
 from classificador import classificar_produto, norm_txt  # noqa: E402
+from sync_erp import materializar_fotos, podar_fotos_orfas, registrar_foto  # noqa: E402
 
 PRODUTOS_JSON = SITE_DIR / "produtos.json"
 PRODUTOS_JS = SITE_DIR / "produtos.js"
@@ -191,6 +192,7 @@ async def buscar_produtos_erp() -> list[dict]:
 
     produtos: list[dict] = []
     vistos: set[str] = set()
+    fotos_raw: dict[str, bytes] = {}
     for r in rows_raw:
         codigo = html.unescape(_TAG_RE.sub("", str(r.get("id_produto") or ""))).strip()
         nome = html.unescape(_TAG_RE.sub("", str(r.get("nome") or ""))).strip()
@@ -206,17 +208,20 @@ async def buscar_produtos_erp() -> list[dict]:
         if chave in vistos:
             continue
         vistos.add(chave)
-        produtos.append(
-            {
-                "c": codigo,
-                "n": nome,
-                "u": unidade,
-                "p": preco,
-                "s": estoque > 0,
-                "g": _classificar_setor(nome, mapa_setor, codigo),
-            }
-        )
+        item = {
+            "c": codigo,
+            "n": nome,
+            "u": unidade,
+            "p": preco,
+            "s": estoque > 0,
+            "g": _classificar_setor(nome, mapa_setor, codigo),
+        }
+        foto_hash = registrar_foto(r.get("arquivo"), fotos_raw, codigo)
+        if foto_hash:
+            item["f"] = foto_hash
+        produtos.append(item)
 
+    materializar_fotos(produtos, fotos_raw)
     produtos.sort(key=lambda x: _norm_txt(x["n"]))
     return produtos
 
@@ -264,6 +269,7 @@ async def _executar_sync(force: bool = False) -> dict[str, Any]:
             t0 = time.time()
             produtos = await buscar_produtos_erp()
             _salvar_produtos_disco(produtos)
+            podar_fotos_orfas(produtos)
             _state["ultimo_sync_ts"] = time.time()
             _state["atualizado_em"] = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
             _state["total"] = len(produtos)

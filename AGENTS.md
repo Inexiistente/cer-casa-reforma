@@ -10,8 +10,12 @@ publicado em `https://cercasaereforma.com.br/` via GitHub Pages
 
 - `index.html` + `styles.css` + `app.js` — interface (vanilla JS, sem build/bundler).
 - `produtos.json` / `produtos.js` / `produtos-meta.json` — catálogo publicado
-  (~3.004 SKUs `{c,n,u,p,s,g}`). **Gerados pelo bot do ERP** a cada 30 min; não
-  editar à mão (exceto reclassificação em lote via `tools/reclassificar_catalogo.py`).
+  (~3.004 SKUs `{c,n,u,p,s,g[,f]}`; `f` = hash8 da foto, opcional). **Gerados pelo
+  bot do ERP** a cada 30 min; não editar à mão (exceto reclassificação em lote via
+  `tools/reclassificar_catalogo.py`).
+- `assets/produtos/` — fotos dos produtos geradas pelo sync: `<hash8>-t.webp`
+  (miniatura 160px) e `<hash8>.webp` (até 1000px), content-addressed, deduplicadas
+  por hash. Não editar à mão; a poda de órfãos é automática no sync.
 - `classificador.py` — regras regex ordenadas que definem o setor (`g`) de cada
   produto a partir do nome (`n`). **Fonte de verdade do campo `g`.**
 - `sync_erp.py` — sync Playwright → CentauroCloud (roda no GitHub Actions).
@@ -20,24 +24,27 @@ publicado em `https://cercasaereforma.com.br/` via GitHub Pages
 - `.github/workflows/sync-erp.yml` — workflow agendado (`schedule` + `workflow_dispatch`).
 - `PUBLICAR.md` — instruções de publicação e produção.
 - `tools/` — `reclassificar_catalogo.py`, `stamp-assets.mjs`, `check.mjs`.
-- `tests/` — testes Python (stdlib `unittest`) e `test_busca.mjs` (Node, zero deps,
-  regressão da busca do catálogo).
+- `tests/` — testes Python (stdlib `unittest`: classificador, catálogo e fotos) e
+  testes Node sem dependências (`test_busca.mjs`, `test_fotos_ui.mjs`).
 
 ## Comandos úteis
 
 Requerem apenas Node 18+ (sem dependências npm):
 
 ```powershell
-node tools\check.mjs              # checagens do site/catálogo (exit 0 = PASS; inclui a busca)
+node tools\check.mjs              # checagens do site/catálogo/fotos (exit 0 = PASS; inclui busca e UI de fotos)
 node tests\test_busca.mjs         # só a regressão da busca do catálogo
+node tests\test_fotos_ui.mjs      # só a regressão da UI de fotos (miniatura + modal)
 node tools\stamp-assets.mjs       # atualiza ?v=<hash> em index.html
 node tools\stamp-assets.mjs --check
 node --check app.js               # sintaxe JS
 ```
 
-Python (use um Python 3.11+ com `fastapi`, `uvicorn`, `playwright` para o servidor;
-nos testes basta a stdlib). Nesta máquina o `python` não está no PATH; o venv
-funcional fica em `..\centauro-sync-master\.venv\Scripts\python.exe`:
+Python (use um Python 3.11+ com `fastapi`, `uvicorn`, `playwright`, `pillow` para o
+servidor/sync; nos testes basta a stdlib e, para os casos de geração de imagem em
+`test_fotos.py`, Pillow — sem ele esses casos são pulados). Nesta máquina o `python`
+não está no PATH; o venv funcional fica em
+`..\centauro-sync-master\.venv\Scripts\python.exe`:
 
 ```powershell
 $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
@@ -92,6 +99,50 @@ cmd /c "start_server.bat"                               # sobe servidor local
   vem com `#` (`#2795`). A mesma função é usada pelo grid, pelo preview do hero
   e pela paleta de comandos; o teste `tests/test_busca.mjs` protege isso.
 
+### Fotos de produtos (`f` e `assets/produtos/`)
+
+- **Origem:** no `/produtos/datatable`, o campo `arquivo` (já pedido pelo sync)
+  vem como HTML `<img src="...">`: foto real = `data:image/...;base64,...`
+  (o mime declarado é sempre `image/jpeg`, mas o formato real pode ser JPEG,
+  WebP, PNG ou AVIF); sem foto = placeholder `produto-sem-imagem.jpg`. Não há URL
+  pública da foto.
+- **Catálogo:** cada item com foto real ganha o campo opcional `f` (8 hex =
+  `sha256(bytes originais)[:8]`), sempre por último: `{c,n,u,p,s,g,f}`. Item sem
+  foto fica `{c,n,u,p,s,g}`.
+- **Arquivos:** `assets/produtos/<f>-t.webp` (miniatura, lado máx. 160px, q72) e
+  `assets/produtos/<f>.webp` (foto maior, lado máx. 1000px, q80). Nomes imutáveis
+  por conteúdo → cache pode ser eterno; **não** recebem `?v=` no `index.html` e
+  não devem ser editados à mão. `assets/produtos/.gitkeep` mantém o diretório
+  versionado mesmo sem fotos.
+- **Pipeline (`sync_erp.py`):** `registrar_foto()` (no mesmo laço de coleta dos
+  produtos, após os filtros) extrai o `src` e decodifica o base64 →
+  `fotos_raw[hash]`; `materializar_fotos()` gera só o que falta (par existente é
+  reaproveitado sem abrir a imagem nem importar Pillow; sem upscale; fundo branco
+  para alpha; EXIF transpose; falha individual → item fica sem `f` e o sync
+  continua) e remove `f` de hashes sem par válido; depois de gravar
+  `produtos.json/.js/-meta`, `podar_fotos_orfas()` remove `^[0-9a-f]{8}(-t)?\.webp$`
+  não referenciados (preserva `.gitkeep` e nomes fora do padrão).
+- **`erp_server.py`:** `buscar_produtos_erp()` reutiliza os mesmos helpers e
+  `_executar_sync()` poda órfãos após `_salvar_produtos_disco()` — sem isso o sync
+  local apagaria `f`. A rota estática já serve `assets/produtos/`.
+- **Workflow:** instala `playwright` + `pillow`; roda `python sync_erp.py` e só
+  então `node tools/check.mjs` (pós-sync, antes do publish — o próprio sync repara
+  fotos, evitando deadlock); o publish usa
+  `git add -A -- produtos.json produtos.js produtos-meta.json assets/produtos` e
+  `git diff --cached --quiet` para detectar inclusões/remoções.
+- **Check (`tools/check.mjs`):** aceita `{c,n,u,p,s,g[,f]}`, valida `f` com
+  `^[0-9a-f]{8}$`, exige `<f>.webp` e `<f>-t.webp` não vazios, reprova órfãos em
+  `assets/produtos/` e executa `tests/test_fotos_ui.mjs`.
+- **UI (`app.js`):** `productPhotoHash/ThumbUrl/PhotoUrl`, `buildSkuThumbHtml` e
+  `buildProductModalHtml` são helpers puros (testados em Node/vm). A linha do
+  catálogo ganha `.sku-thumb` (56px) com o tile do setor (`getSectorCadSvg(p.g)`)
+  atrás da `<img loading="lazy" decoding="async">`; sem foto ou erro de carga
+  (`error` capturado no `#grid`, classe `is-broken`) fica só o tile. Clicar na
+  miniatura ou no nome (`.sku-name__btn`) abre um `<dialog class="product-dialog">`
+  criado dinamicamente com a foto maior (`<f>.webp`), dados do produto, +1/+5 e
+  WhatsApp; fecha com Esc, × ou clique fora, devolve o foco ao gatilho e fecha
+  antes de `mutateQuote`/`toast` (o `<dialog>` fica na top layer).
+
 ### Servidor local (`erp_server.py` / `start_server.bat`)
 
 - Sem caminhos fixos: `CENTAURO_SYNC_DIR` é resolvido por
@@ -112,9 +163,9 @@ cmd /c "start_server.bat"                               # sobe servidor local
 ### Produção / ERP
 
 - O sync de produção roda no GitHub Actions com os secrets `ERP_URL`,
-  `ERP_EMPRESA`, `ERP_USER`, `ERP_PASS` e commita `produtos.json`, `produtos.js`
-  e `produtos-meta.json` (autor `CeR ERP Bot`). Não altere o workflow nem faça
-  push para `main` sem pedido explícito do responsável.
+  `ERP_EMPRESA`, `ERP_USER`, `ERP_PASS` e commita `produtos.json`, `produtos.js`,
+  `produtos-meta.json` e `assets/produtos/` (autor `CeR ERP Bot`). Não altere o
+  workflow nem faça push para `main` sem pedido explícito do responsável.
 - Alterações locais neste diretório não vão para produção sozinhas: o deploy é
   feito por commit/push em `Inexiistente/cer-casa-reforma` (Pages).
 

@@ -84,8 +84,9 @@ cmd /c "start_server.bat"           # sobe em http://localhost:8000 (ou defina P
   (`..\centauro-sync-master\.venv\Scripts\python.exe` por padrão nesta máquina) e
   valida `fastapi`, `uvicorn` e `playwright`. Sem venv irmão, tenta `py -3`/`python`.
   Para um ambiente próprio: `python -m venv .venv` e
-  `.venv\Scripts\python -m pip install -r requirements.txt`
-  (o `playwright install chromium` só é necessário para sincronização ao vivo).
+  `.venv\Scripts\python -m pip install -r requirements.txt` (inclui `pillow`, usado
+  para gerar as fotos WebP; o `playwright install chromium` só é necessário para
+  sincronização ao vivo).
 - O `sync_erp.py`/servidor ao vivo **não** deve ser disparado sem as credenciais
   `ERP_URL`, `ERP_EMPRESA`, `ERP_USER`, `ERP_PASS` (ele abre o navegador e faz login
   no CentauroCloud).
@@ -93,7 +94,7 @@ cmd /c "start_server.bat"           # sobe em http://localhost:8000 (ou defina P
 ## Verificação local (antes de publicar)
 
 ```powershell
-node tools\check.mjs                 # checagens do site/catálogo (zero dependências)
+node tools\check.mjs                 # checagens do site/catálogo/fotos (zero dependências)
 node tools\stamp-assets.mjs          # atualiza ?v=<hash> de styles.css, app.js e assets/balcao.jpg
 node tools\stamp-assets.mjs --check  # falha se algum token estiver defasado
 $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
@@ -108,6 +109,13 @@ $py = "..\centauro-sync-master\.venv\Scripts\python.exe"
 - `classificador.py` é a fonte de verdade do setor (`g`): após alterar regras, rode
   `tools\reclassificar_catalogo.py --apply` e confirme que o dry-run seguinte dá
   0 mudanças; os testes Python garantem `g gravado == classificar_produto(n)`.
+- **Fotos:** o sync lê o campo `arquivo` do datatable, extrai a foto real
+  (`data:image/...;base64,...`), grava `f` no item e gera
+  `assets/produtos/<f>-t.webp` (160px) e `<f>.webp` (até 1000px) com Pillow.
+  A primeira execução após publicar gera todas as fotos (~2.222 WebPs, ~18,5 MB;
+  leva alguns minutos dentro do timeout de 10 min do workflow); as seguintes só
+  processam fotos novas/alteradas e removem órfãos. O download das fotos não
+  depende de URL pública — vem embutido em base64 no próprio datatable.
 
 ## Estado da produção (verificado em 22/12/2026)
 

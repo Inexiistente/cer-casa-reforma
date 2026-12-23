@@ -13,7 +13,9 @@
  *  8. chaves do styles.css balanceadas;
  *  9. start_server.bat apenas ASCII (evita mojibake no cmd);
  * 10. index.html referencia produtos.js e app.js;
- * 11. busca do catalogo filtra por texto NO NOME (tests/test_busca.mjs).
+ * 11. busca do catalogo filtra por texto NO NOME (tests/test_busca.mjs);
+ * 12. fotos do catalogo: cada `f` tem `<f>.webp` e `<f>-t.webp`; sem órfãos;
+ * 13. UI de fotos: helpers/markup de miniatura e modal (tests/test_fotos_ui.mjs).
  *
  * Uso: node tools/check.mjs   (exit 0 = PASS, 1 = FAIL)
  */
@@ -87,6 +89,7 @@ check("arquivos essenciais", () => {
     "produtos-meta.json",
     "classificador.py",
     "CNAME",
+    "assets/produtos/.gitkeep",
   ];
   const ausentes = obrigatorios.filter(
     (f) => !fs.existsSync(path.join(SITE_DIR, f)),
@@ -97,7 +100,14 @@ check("arquivos essenciais", () => {
 
 // 2. Sintaxe JS/Node
 check("sintaxe JS (node --check)", () => {
-  const arquivos = ["app.js", "produtos.js", "tools/stamp-assets.mjs", "tools/check.mjs", "tests/test_busca.mjs"];
+  const arquivos = [
+    "app.js",
+    "produtos.js",
+    "tools/stamp-assets.mjs",
+    "tools/check.mjs",
+    "tests/test_busca.mjs",
+    "tests/test_fotos_ui.mjs",
+  ];
   for (const f of arquivos) {
     mustExist(f);
     const r = spawnSync(process.execPath, ["--check", path.join(SITE_DIR, f)], {
@@ -187,12 +197,16 @@ check("catalogo (campos, tipos, unicidade, meta)", () => {
   }
   const codigos = new Set();
   const setores = new Map();
-  const esperado = "c,n,u,p,s,g";
+  let comFoto = 0;
   for (let i = 0; i < produtos.length; i++) {
     const p = produtos[i];
     const onde = `indice ${i} (${p && p.c})`;
     if (!p || typeof p !== "object") throw new Error(`${onde}: item invalido`);
-    if (Object.keys(p).join(",") !== esperado) throw new Error(`${onde}: campos != ${esperado}`);
+    // f e opcional e vem sempre por ultimo: {c,n,u,p,s,g} ou {c,n,u,p,s,g,f}
+    const campos = Object.keys(p).join(",");
+    if (campos !== "c,n,u,p,s,g" && campos !== "c,n,u,p,s,g,f") {
+      throw new Error(`${onde}: campos != c,n,u,p,s,g[,f]`);
+    }
     if (typeof p.c !== "string" || !p.c.trim()) throw new Error(`${onde}: c invalido`);
     if (typeof p.n !== "string" || !p.n.trim()) throw new Error(`${onde}: n invalido`);
     if (typeof p.u !== "string") throw new Error(`${onde}: u invalido`);
@@ -200,13 +214,19 @@ check("catalogo (campos, tipos, unicidade, meta)", () => {
     if (typeof p.s !== "boolean") throw new Error(`${onde}: s invalido`);
     if (typeof p.g !== "string" || !p.g.trim()) throw new Error(`${onde}: g invalido`);
     if (!SETORES.has(p.g)) throw new Error(`${onde}: setor desconhecido "${p.g}"`);
+    if ("f" in p) {
+      if (typeof p.f !== "string" || !/^[0-9a-f]{8}$/.test(p.f)) {
+        throw new Error(`${onde}: f invalido (esperado hash8 [0-9a-f])`);
+      }
+      comFoto++;
+    }
     if (codigos.has(p.c)) throw new Error(`${onde}: codigo duplicado`);
     codigos.add(p.c);
     setores.set(p.g, (setores.get(p.g) || 0) + 1);
   }
   const faltando = [...SETORES].filter((s) => !setores.has(s));
   if (faltando.length) throw new Error(`setores sem itens: ${faltando.join(", ")}`);
-  return `${produtos.length} itens, ${setores.size} setores, Diversos=${setores.get("Diversos")}`;
+  return `${produtos.length} itens, ${setores.size} setores, Diversos=${setores.get("Diversos")}, fotos=${comFoto}`;
 });
 
 // 8. CSS com chaves balanceadas
@@ -241,6 +261,60 @@ check("index.html carrega produtos.js e app.js", () => {
 check("busca do catalogo (tests/test_busca.mjs)", () => {
   mustExist("tests/test_busca.mjs");
   const r = spawnSync(process.execPath, [path.join(SITE_DIR, "tests", "test_busca.mjs")], {
+    encoding: "utf8",
+  });
+  if (r.status !== 0) {
+    const saida = (r.stderr || r.stdout || "erro desconhecido").trim().split(/\r?\n/);
+    throw new Error(saida.slice(-3).join(" | "));
+  }
+  const linha = (r.stdout || "").split(/\r?\n/).find((l) => l.startsWith("PASS:"));
+  return linha ? linha.replace(/^PASS:\s*/, "") : "ok";
+});
+
+// 12. Fotos do catalogo: assets referenciados existem; nenhum WebP orfao
+check("fotos do catalogo (assets referenciados, sem órfãos)", () => {
+  const produtos = JSON.parse(read("produtos.json"));
+  const dir = path.join(SITE_DIR, "assets", "produtos");
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    throw new Error("diretorio ausente: assets/produtos");
+  }
+  const hashes = new Set();
+  for (const p of produtos) {
+    if (p && typeof p.f === "string") hashes.add(p.f);
+  }
+  const faltando = [];
+  for (const h of hashes) {
+    for (const nome of [`${h}.webp`, `${h}-t.webp`]) {
+      const abs = path.join(dir, nome);
+      const existe = fs.existsSync(abs) && fs.statSync(abs).isFile();
+      if (!existe || fs.statSync(abs).size === 0) faltando.push(nome);
+    }
+  }
+  if (faltando.length) {
+    throw new Error(
+      `${faltando.length} arquivo(s) de foto ausente(s)/vazio(s): ${faltando.slice(0, 5).join(", ")}` +
+        (faltando.length > 5 ? "..." : ""),
+    );
+  }
+  const orfaos = [];
+  for (const nome of fs.readdirSync(dir)) {
+    if (!/^[0-9a-f]{8}(-t)?\.webp$/.test(nome)) continue;
+    if (!hashes.has(nome.slice(0, 8))) orfaos.push(nome);
+  }
+  if (orfaos.length) {
+    throw new Error(
+      `${orfaos.length} foto(s) órfã(s) em assets/produtos: ${orfaos.slice(0, 5).join(", ")}` +
+        (orfaos.length > 5 ? "..." : "") +
+        " — o sync remove ao rodar",
+    );
+  }
+  return `${hashes.size} foto(s) (${hashes.size * 2} arquivos) referenciadas, 0 órfãos`;
+});
+
+// 13. UI de fotos (miniatura + modal): helpers/markup
+check("UI de fotos (tests/test_fotos_ui.mjs)", () => {
+  mustExist("tests/test_fotos_ui.mjs");
+  const r = spawnSync(process.execPath, [path.join(SITE_DIR, "tests", "test_fotos_ui.mjs")], {
     encoding: "utf8",
   });
   if (r.status !== 0) {

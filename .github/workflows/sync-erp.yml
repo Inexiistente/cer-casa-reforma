@@ -30,21 +30,17 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Validar site e catálogo
-        # Roda antes do sync: se o check falhar, nada é consultado nem publicado.
-        run: node tools/check.mjs
-
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Instalar Playwright + Chromium
+      - name: Instalar Playwright, Pillow + Chromium
         run: |
-          pip install --upgrade pip playwright
+          pip install --upgrade pip playwright pillow
           playwright install chromium
 
-      - name: Consultar produtos, preços e estoque no CentauroCloud
+      - name: Consultar produtos, preços, estoque e fotos no CentauroCloud
         env:
           ERP_URL: ${{ secrets.ERP_URL }}
           ERP_EMPRESA: ${{ secrets.ERP_EMPRESA }}
@@ -52,14 +48,19 @@ jobs:
           ERP_PASS: ${{ secrets.ERP_PASS }}
         run: python sync_erp.py
 
-      - name: Publicar alterações no catálogo (se houver mudanças)
+      - name: Validar site, catálogo e fotos
+        # Roda depois do sync (que gera fotos e poda órfãos) e antes do publish:
+        # se o check falhar, nada é commitado.
+        run: node tools/check.mjs
+
+      - name: Publicar alterações no catálogo e nas fotos (se houver mudanças)
         run: |
           git config user.name "CeR ERP Bot"
           git config user.email "bot@cercasaereforma.com.br"
-          if git diff --quiet produtos.json produtos.js produtos-meta.json; then
-            echo "Nenhuma alteração de preço ou estoque desde a última sincronização."
+          git add -A -- produtos.json produtos.js produtos-meta.json assets/produtos
+          if git diff --cached --quiet -- produtos.json produtos.js produtos-meta.json assets/produtos; then
+            echo "Nenhuma alteração de preço, estoque ou foto desde a última sincronização."
           else
-            git add produtos.json produtos.js produtos-meta.json
             git commit -m "chore: atualizar catalogo ERP ($(date -u -d '-3 hours' +'%d/%m %H:%M'))"
             git pull --rebase origin main
             git push

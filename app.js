@@ -382,6 +382,161 @@ function getSectorCadSvg(sectorName) {
 }
 
 /* ==========================================================================
+   2b. PRODUCT PHOTOS (thumbnail in catalog rows + larger photo modal)
+   ========================================================================== */
+const PRODUCT_PHOTO_RE = /^[0-9a-f]{8}$/;
+const PRODUCT_PHOTO_BASE = "assets/produtos/";
+
+function productPhotoHash(p) {
+  const f = p && typeof p.f === "string" ? p.f : "";
+  return PRODUCT_PHOTO_RE.test(f) ? f : null;
+}
+
+function productThumbUrl(p) {
+  const h = productPhotoHash(p);
+  return h ? `${PRODUCT_PHOTO_BASE}${h}-t.webp` : null;
+}
+
+function productPhotoUrl(p) {
+  const h = productPhotoHash(p);
+  return h ? `${PRODUCT_PHOTO_BASE}${h}.webp` : null;
+}
+
+function buildSectorTileHtml(sectorName, extraClass = "") {
+  const cls = extraClass ? `product-tile ${extraClass}` : "product-tile";
+  return `<span class="${cls}" aria-hidden="true">${getSectorCadSvg(sectorName)}</span>`;
+}
+
+function buildSkuThumbHtml(p) {
+  const title = parseProductDisplay(p).title;
+  const thumb = productThumbUrl(p);
+  const code = escapeHtml(p.c);
+  const label = escapeHtml(title);
+  return `<button class="sku-thumb${thumb ? "" : " is-tile"}" type="button" data-open-product="${code}" aria-label="Ver foto e detalhes de ${label}" title="Ver foto e detalhes">
+      ${buildSectorTileHtml(p.g)}
+      ${thumb ? `<img class="sku-thumb__img" src="${thumb}" width="56" height="56" loading="lazy" decoding="async" alt="">` : ""}
+    </button>`;
+}
+
+function buildProductModalHtml(p) {
+  const parsed = parseProductDisplay(p);
+  const title = parsed.title;
+  const photo = productPhotoUrl(p);
+  const askUrl = waLink(`Olá! Vi no site o item "${title}" (cód. ${p.c}) e gostaria de confirmar disponibilidade no balcão.`);
+  const specsHtml = parsed.specs.length
+    ? `<div class="product-modal__specs">${parsed.specs.map((sp) => `<span class="spec-chip">${escapeHtml(sp)}</span>`).join("")}</div>`
+    : "";
+  return `
+    <div class="product-modal">
+      <button type="button" class="product-modal__close" data-modal-close aria-label="Fechar foto do produto" title="Fechar (Esc)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="product-modal__media${photo ? "" : " is-tile"}">
+        ${buildSectorTileHtml(p.g, "product-tile--lg")}
+        ${photo ? `<img class="product-modal__img" src="${photo}" alt="Foto de ${escapeHtml(title)}" decoding="async">` : ""}
+      </div>
+      <div class="product-modal__info">
+        <div class="sku-row__meta">
+          <span class="sku-code">#${escapeHtml(p.c || "—")}</span>
+          <span class="sku-sector">${escapeHtml(p.g)}</span>
+          <span class="sku-stock ${p.s ? "sku-stock--in" : "sku-stock--out"}">${p.s ? "Pronta entrega" : "Sob consulta"}</span>
+        </div>
+        <h3 class="product-modal__title" id="productModalTitle">${escapeHtml(title)}</h3>
+        ${specsHtml}
+        <div class="product-modal__price">${brl.format(p.p)}<small>/${escapeHtml(p.u)}</small></div>
+        <div class="product-modal__actions">
+          <button class="q-add q-add--primary" type="button" data-modal-delta="1" title="Adicionar 1 à comanda">+1</button>
+          <button class="q-add" type="button" data-modal-delta="5" title="Adicionar 5 à comanda">+5</button>
+          <a class="btn btn--amber" href="${escapeHtml(askUrl)}" target="_blank" rel="noopener">Confirmar no WhatsApp ↗</a>
+        </div>
+      </div>
+    </div>`;
+}
+
+let productDialogEl = null;
+let productDialogCode = null;
+let productDialogTrigger = null;
+
+function ensureProductDialog() {
+  if (productDialogEl && productDialogEl.isConnected) return productDialogEl;
+  const dialog = document.createElement("dialog");
+  dialog.className = "product-dialog";
+  dialog.setAttribute("aria-labelledby", "productModalTitle");
+
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) {
+      closeProductDialog();
+      return;
+    }
+    if (e.target.closest("[data-modal-close]")) {
+      closeProductDialog();
+      return;
+    }
+    const deltaBtn = e.target.closest("[data-modal-delta]");
+    if (deltaBtn) {
+      const code = productDialogCode;
+      const delta = Number(deltaBtn.dataset.modalDelta) || 1;
+      const p = code ? PRODUCT_BY_CODE.get(code) : null;
+      // Fecha antes de mutateQuote/toast: <dialog> fica na top layer e cobriria o toast.
+      closeProductDialog();
+      if (code) {
+        mutateQuote(code, delta);
+        if (p && delta > 0) toast(`+${delta} ${parseProductDisplay(p).title}`);
+      }
+    }
+  });
+
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return; // reabriu antes do evento close ser processado
+    document.documentElement.classList.remove("product-dialog-open");
+    productDialogCode = null;
+    dialog.innerHTML = "";
+    const trigger = productDialogTrigger;
+    productDialogTrigger = null;
+    if (trigger && trigger.isConnected) trigger.focus();
+    else $("#search")?.focus();
+  });
+
+  document.body.appendChild(dialog);
+  productDialogEl = dialog;
+  return dialog;
+}
+
+function openProductModal(code, trigger = null) {
+  const p = PRODUCT_BY_CODE.get(code);
+  if (!p) return;
+  const dialog = ensureProductDialog();
+  const active = document.activeElement;
+  productDialogCode = code;
+  productDialogTrigger = trigger || (active && typeof active.focus === "function" ? active : null);
+  dialog.innerHTML = buildProductModalHtml(p);
+  document.documentElement.classList.add("product-dialog-open");
+  if (typeof dialog.showModal === "function") {
+    if (!dialog.open) dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");
+  }
+  const img = $(".product-modal__img", dialog);
+  if (img) {
+    const media = $(".product-modal__media", dialog);
+    const broken = () => {
+      media?.classList.add("is-broken");
+      img.hidden = true;
+    };
+    img.addEventListener("error", broken);
+    if (img.complete && img.naturalWidth === 0) broken();
+  }
+  $(".product-modal__close", dialog)?.focus();
+}
+
+function closeProductDialog() {
+  const dialog = productDialogEl;
+  if (!dialog || !dialog.open) return;
+  if (typeof dialog.close === "function") dialog.close();
+  else dialog.removeAttribute("open");
+}
+
+/* ==========================================================================
    3. SEARCH ALIASES & HIGHLIGHTING
    ========================================================================== */
 const SEARCH_ALIASES = {
@@ -1013,14 +1168,17 @@ function renderCatalog(withContextSettle = false) {
       return `
       <article class="sku-row ${p.s ? "" : "is-out"} ${qtyIn > 0 ? "in-slip" : ""}" data-code="${escapeHtml(p.c)}">
         <div class="sku-row__left">
-          <div class="sku-row__meta">
-            <span class="sku-code">#${codeHtml}</span>
-            <span class="sku-sector">${escapeHtml(p.g)}</span>
-            <span class="sku-stock ${p.s ? "sku-stock--in" : "sku-stock--out"}">${p.s ? "Pronta entrega" : "Sob consulta"}</span>
-          </div>
-          <div class="sku-title-line">
-            <h3 class="sku-name">${titleHtml}</h3>
-            ${specsHtml ? `<span class="sku-specs">${specsHtml}</span>` : ""}
+          ${buildSkuThumbHtml(p)}
+          <div class="sku-row__body">
+            <div class="sku-row__meta">
+              <span class="sku-code">#${codeHtml}</span>
+              <span class="sku-sector">${escapeHtml(p.g)}</span>
+              <span class="sku-stock ${p.s ? "sku-stock--in" : "sku-stock--out"}">${p.s ? "Pronta entrega" : "Sob consulta"}</span>
+            </div>
+            <div class="sku-title-line">
+              <h3 class="sku-name"><button type="button" class="sku-name__btn" data-open-product="${escapeHtml(p.c)}">${titleHtml}</button></h3>
+              ${specsHtml ? `<span class="sku-specs">${specsHtml}</span>` : ""}
+            </div>
           </div>
         </div>
         <div class="sku-row__right">
@@ -2094,7 +2252,13 @@ function wireInteractions() {
     renderCatalog(false);
   });
 
-  $("#grid")?.addEventListener("click", (e) => {
+  const gridEl = $("#grid");
+  gridEl?.addEventListener("click", (e) => {
+    const openBtn = e.target.closest("[data-open-product]");
+    if (openBtn) {
+      openProductModal(openBtn.dataset.openProduct, openBtn);
+      return;
+    }
     const btn = e.target.closest("[data-code][data-delta]");
     if (!btn) return;
     const code = btn.dataset.code;
@@ -2105,6 +2269,13 @@ function wireInteractions() {
       toast(`+${delta} ${parseProductDisplay(p).title}`);
     }
   });
+  // "error" nao borbulha: capturar no grid para revelar o tile quando a miniatura falha.
+  gridEl?.addEventListener("error", (e) => {
+    const img = e.target;
+    if (!img || !img.classList || !img.classList.contains("sku-thumb__img")) return;
+    img.closest(".sku-thumb")?.classList.add("is-broken");
+    img.hidden = true;
+  }, true);
 
   function onSlipAction(e) {
     const btn = e.target.closest("button[data-act]");
